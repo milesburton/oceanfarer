@@ -186,7 +186,7 @@ button:disabled[aria-pressed="true"] {
 }
 .tabs {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 3px;
 }
 .tabs button {
@@ -227,6 +227,10 @@ ul {
 output {
   color: var(--gold);
   font-weight: 700;
+}
+.note a {
+  color: var(--gold);
+  font-size: 0.8rem;
 }
 .trade {
   display: flex;

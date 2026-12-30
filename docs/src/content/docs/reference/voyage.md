@@ -40,7 +40,7 @@ are low. Poor food, sickness and deaths lower spirits, and a cook raises them.
 Every leg heads east, so every voyage ends. The leg from Cape Town straight to Singapore runs east in the strong winds of
 the far south and then north through the Sunda Strait. That is the
 [Brouwer route](https://en.wikipedia.org/wiki/Winds_in_the_Age_of_Sail), which the Dutch used to avoid waiting for the
-monsoon. St Helena is left out for now: whether outward ships called there is to be checked in stage 4.
+monsoon. St Helena is left out, for the reason given in [ports and trade](../trade/).
 
 ## How it can end
 
@@ -49,5 +49,6 @@ crew paid off. What the ship herself would fetch counts towards the result.
 
 ## Still to check
 
-Prices, wages, ship sizes and what each port traded in are placeholders until stage 4. The usual length of a voyage in
-the 1820s also needs a source that has been read directly.
+The usual length of a voyage in the 1820s needs a source that has been read directly. The game's average is about 157 days
+with stops. One [history of the East Indiamen](https://www.gutenberg.org/ebooks/54561) says it took them three months to
+reach the Cape, writing of the early 1700s.

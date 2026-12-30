@@ -1,15 +1,16 @@
+import { GOOD_IDS } from '../content/goods.ts';
 import { PORTS } from '../content/ports.ts';
 import { SHIPS } from '../content/ships.ts';
 import { nextOrder } from './captain.ts';
 import { attempt } from './commands.ts';
 import { type Conditions, liveADay, moraleTarget, RATIONS, wagesOwed } from './crew.ts';
 import { withLog } from './log.ts';
-import { sellPrice } from './market.ts';
+import { saleValue } from './market.ts';
 import { clamp, hash } from './random.ts';
 import { findLeg, placeAlong } from './route.ts';
 import { SALT } from './salts.ts';
 import { has, loadOf, milesToday, wearToday, worn } from './ship.ts';
-import { goodUntil, isFood, isWater, serve, spoil } from './stores.ts';
+import { amountOf, goodUntil, isFood, isWater, serve, spoil } from './stores.ts';
 import type { Cause, Voyage } from './types.ts';
 import { type Weather, weatherAt } from './weather.ts';
 
@@ -25,6 +26,7 @@ export const createVoyage = (seed: number, auto = false): Voyage => ({
   money: PURSE - SHIPS.ship.price,
   ship: { kind: 'ship', hull: 100, sails: 100 },
   stores: [],
+  sold: {},
   crew: [],
   nextSailor: 1,
   morale: 75,
@@ -133,8 +135,8 @@ const stormCosts = (voyage: Voyage): Voyage => {
 
 /** Sells the cargo and pays the crew at the end. */
 const settle = (voyage: Voyage): Voyage => {
-  const sales = voyage.stores.reduce(
-    (sum, b) => sum + sellPrice(voyage.seed, 'singapore', b.good) * Math.floor(b.amount),
+  const sales = GOOD_IDS.reduce(
+    (sum, good) => sum + saleValue(voyage, good, amountOf(voyage.stores, good)),
     0,
   );
   const wages = Math.max(0, wagesOwed(voyage.crew.filter((s) => s.unpaid > 0)));
@@ -166,6 +168,7 @@ const arrive = (voyage: Voyage): Voyage => {
       ...ashore,
       port: passage.to,
       inPortSince: voyage.day,
+      sold: {},
       tally: { ...voyage.tally, ports: [...voyage.tally.ports, passage.to] },
     },
     `Reached ${PORTS[passage.to].name} after ${passage.days} days at sea`,

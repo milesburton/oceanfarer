@@ -72,6 +72,8 @@ export interface Voyage {
   readonly money: number;
   readonly ship: { readonly kind: ShipKind; readonly hull: number; readonly sails: number };
   readonly stores: readonly Batch[];
+  /** Cargo sold in this port so far, which brings its price down. */
+  readonly sold: Readonly<Partial<Record<GoodId, number>>>;
   readonly crew: readonly Sailor[];
   readonly nextSailor: number;
   readonly morale: number;

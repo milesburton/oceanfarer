@@ -9,7 +9,12 @@ export type GoodId =
   | 'canvas'
   | 'medicine'
   | 'cloth'
-  | 'ironware';
+  | 'ironware'
+  | 'wine'
+  | 'salt'
+  | 'sugar'
+  | 'cinnamon'
+  | 'pepper';
 
 export type GoodKind = 'food' | 'cure' | 'water' | 'spare' | 'medicine' | 'cargo';
 
@@ -25,6 +30,8 @@ export interface Good {
   readonly keeps: number;
   /** Prevents scurvy. */
   readonly fresh: boolean;
+  /** Cargo only: how many a middling port takes before the price has halved. */
+  readonly demand: number;
 }
 
 const ALWAYS = 100_000;
@@ -37,7 +44,11 @@ const good = (
   serves = 0,
   keeps = ALWAYS,
   fresh = false,
-): Good => ({ name, unit, kind, tonnes, price, serves, keeps, fresh });
+): Good => ({ name, unit, kind, tonnes, price, serves, keeps, fresh, demand: 1 });
+const cargo = (name: string, unit: string, tonnes: number, price: number, demand: number): Good => ({
+  ...good(name, unit, 'cargo', tonnes, price),
+  demand,
+});
 
 export const GOODS: Readonly<Record<GoodId, Good>> = {
   'salt-meat': good('Salt meat', 'barrel', 'food', 0.15, 80, 100, 400),
@@ -48,8 +59,15 @@ export const GOODS: Readonly<Record<GoodId, Good>> = {
   timber: good('Timber', 'load', 'spare', 0.4, 60),
   canvas: good('Canvas', 'bolt', 'spare', 0.05, 50),
   medicine: good('Medicine', 'chest', 'medicine', 0.02, 100, 40),
-  cloth: good('Cloth', 'bale', 'cargo', 0.25, 240),
-  ironware: good('Ironware', 'crate', 'cargo', 0.6, 120),
+  cloth: cargo('Cloth', 'bale', 0.25, 240, 100),
+  ironware: cargo('Ironware', 'crate', 0.6, 120, 140),
+  wine: cargo('Madeira wine', 'pipe', 0.5, 500, 45),
+  salt: cargo('Salt', 'sack', 0.1, 14, 300),
+  sugar: cargo('Sugar', 'bag', 0.1, 50, 200),
+  cinnamon: cargo('Cinnamon', 'bale', 0.04, 200, 60),
+  pepper: cargo('Pepper', 'bag', 0.06, 60, 250),
 };
 
+/** New goods go last: prices are drawn by place in this list, and saved voyages rely on them. */
 export const GOOD_IDS = Object.keys(GOODS) as readonly GoodId[];
+export const CARGO = GOOD_IDS.filter((good) => GOODS[good].kind === 'cargo');

@@ -1,3 +1,4 @@
+import { PORTS } from '../content/ports.ts';
 import { SHIPS } from '../content/ships.ts';
 import { loadDrag } from './helm.ts';
 import { clamp, hash } from './random.ts';
@@ -69,4 +70,5 @@ export const mendsBy = (voyage: Voyage, part: Part): number =>
   has(voyage, part === 'hull' ? 'carpenter' : 'sailmaker') ? 8 : 4;
 /** A shipwright's day of work. */
 export const REFIT = 10;
-export const refitCost = (voyage: Voyage): number => SHIPS[voyage.ship.kind].hands * 25;
+export const refitCost = (voyage: Voyage): number =>
+  Math.round(SHIPS[voyage.ship.kind].hands * 25 * PORTS[voyage.port].yard);

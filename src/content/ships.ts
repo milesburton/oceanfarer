@@ -47,18 +47,18 @@ export type Role = 'sailor' | 'mate' | 'carpenter' | 'sailmaker' | 'surgeon' | '
 
 export interface Trade {
   readonly name: string;
-  /** Shillings a month. */
+  /** Shillings a month, from a pay list for East Indiamen (see `reference/trade` in the docs). */
   readonly wage: number;
   readonly use: string;
 }
 
 export const ROLES: Readonly<Record<Role, Trade>> = {
-  sailor: { name: 'Sailor', wage: 50, use: 'Works the ship' },
-  mate: { name: 'Mate', wage: 110, use: 'Keeps her on course, so no miles are wasted' },
+  sailor: { name: 'Sailor', wage: 45, use: 'Works the ship' },
+  mate: { name: 'Mate', wage: 100, use: 'Keeps her on course, so no miles are wasted' },
   carpenter: { name: 'Carpenter', wage: 90, use: 'Mends twice as much hull with each load of timber' },
-  sailmaker: { name: 'Sailmaker', wage: 80, use: 'Mends twice as much sail with each bolt of canvas' },
+  sailmaker: { name: 'Sailmaker', wage: 50, use: 'Mends twice as much sail with each bolt of canvas' },
   surgeon: { name: 'Surgeon', wage: 100, use: 'Helps the sick recover' },
-  cook: { name: 'Cook', wage: 60, use: 'Makes food keep longer and lifts spirits' },
+  cook: { name: 'Cook', wage: 50, use: 'Makes food keep longer and lifts spirits' },
 };
 
 /** Made-up names. */

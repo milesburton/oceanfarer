@@ -1,9 +1,9 @@
-import { GOODS, type GoodId } from '../content/goods.ts';
-import { type Leg, PORTS } from '../content/ports.ts';
+import { CARGO, GOODS, type GoodId } from '../content/goods.ts';
+import { type Leg, PORTS, type PortId } from '../content/ports.ts';
 import { ROLES, type Role, SHIPS } from '../content/ships.ts';
 import { fewestHands } from './commands.ts';
 import { MOST_RESERVES, wagesOwed } from './crew.ts';
-import { priceOf, sellPrice } from './market.ts';
+import { isForHire, isOffered, priceOf, sellPrice, usualSale } from './market.ts';
 import { hash } from './random.ts';
 import { findLeg, legsFrom, milesHome, milesOf, placeAlong } from './route.ts';
 import { SALT } from './salts.ts';
@@ -40,7 +40,7 @@ export const CAREFUL: Habits = {
   medicine: 2,
   mendBelow: 85,
   fullLoad: 0.92,
-  reserve: 9_000,
+  reserve: 6_000,
   mindsWeather: true,
 };
 
@@ -68,11 +68,17 @@ const purchase = (voyage: Voyage, good: GoodId, amount: number, why: string): Or
   return raiseMoney(voyage, price * amount);
 };
 
+const held = (voyage: Voyage, good: GoodId): number => Math.floor(amountOf(voyage.stores, good));
+/** Cargo aboard, bulkiest for its value first. */
+const inHold = (voyage: Voyage): readonly GoodId[] =>
+  CARGO.filter((good) => held(voyage, good) >= 1).toSorted(
+    (a, b) => GOODS[a].price / GOODS[a].tonnes - GOODS[b].price / GOODS[b].tonnes,
+  );
+
 /** Sells some cargo when there is nothing left to pay for something that matters. */
 const raiseMoney = (voyage: Voyage, need: number): Order => {
-  for (const good of ['ironware', 'cloth'] as const) {
-    const held = Math.floor(amountOf(voyage.stores, good));
-    const amount = Math.min(held, Math.ceil(need / sellPrice(voyage.seed, voyage.port, good)));
+  for (const good of inHold(voyage)) {
+    const amount = Math.min(held(voyage, good), Math.ceil(need / sellPrice(voyage, good)));
     if (amount > 0) return { type: 'sell', good, amount, why: 'We need the money for the ship and crew' };
   }
   return undefined;
@@ -85,7 +91,9 @@ const seeToCrew = (voyage: Voyage, habits: Habits): Order => {
       ? { type: 'payCrew', why: 'Unpaid sailors desert' }
       : raiseMoney(voyage, owed);
   const { hands, berths, name } = SHIPS[voyage.ship.kind];
-  const missing = habits.specialists.find((role) => !voyage.crew.some((s) => s.role === role));
+  const missing = habits.specialists.find(
+    (role) => !voyage.crew.some((s) => s.role === role) && isForHire(voyage.seed, voyage.port, role),
+  );
   const role = missing ?? 'sailor';
   const wanted = Math.min(berths, hands + habits.spareHands);
   if (voyage.crew.length >= berths || (!missing && voyage.crew.length >= wanted)) return undefined;
@@ -160,27 +168,88 @@ const seeToShip = (voyage: Voyage, habits: Habits): Order => {
   return undefined;
 };
 
-/** Fills the space and money left over with goods that sell for more in the east. */
-const seeToCargo = (voyage: Voyage, habits: Habits): Order => {
-  if (voyage.port !== 'portsmouth') return undefined;
-  const room = (habits.fullLoad - loadOf(voyage)) * SHIPS[voyage.ship.kind].holds;
-  const spare = voyage.money - habits.reserve;
-  const fits = (good: GoodId, share: number) =>
-    Math.floor(
-      Math.min(room / GOODS[good].tonnes, (spare * share) / priceOf(voyage.seed, voyage.port, good)),
-    );
-  const cloth = amountOf(voyage.stores, 'cloth') > 0 ? 0 : fits('cloth', 0.5);
-  const [good, amount] =
-    cloth > 0 ? (['cloth', cloth] as const) : (['ironware', fits('ironware', 1)] as const);
-  return amount > 0 ? { type: 'buy', good, amount, why: 'It should sell for more in the east' } : undefined;
+/** What each of the next `count` units should fetch, selling every one where it is worth most. */
+const hopes = (good: GoodId, count: number, ports: readonly PortId[]): readonly number[] => {
+  const sold = ports.map(() => 0);
+  return Array.from({ length: count }, () => {
+    const offers = ports.map((port, i) => usualSale(port, good, sold[i]));
+    const best = Math.max(...offers);
+    const at = offers.indexOf(best);
+    sold[at] = (sold[at] ?? 0) + 1;
+    return best;
+  });
+};
+const marketsAhead = (leg: Leg): readonly PortId[] => [...new Set<PortId>([leg.to, 'singapore'])];
+
+/** Money in hand buys the next cargo, and a ship may be lost, so a later sale must beat this one well. */
+const PATIENCE = 1.2;
+
+/** Sells each unit here unless it should fetch a good deal more further on. */
+const sellHere = (voyage: Voyage, leg: Leg): Order => {
+  if (voyage.port === 'portsmouth') return undefined;
+  // A port that sells a good is a poor place to sell it.
+  for (const good of inHold(voyage).filter((each) => !isOffered(voyage.port, each))) {
+    const aboard = held(voyage, good);
+    const ahead = hopes(good, aboard, marketsAhead(leg));
+    let amount = 0;
+    while (amount < aboard && sellPrice(voyage, good, amount) * PATIENCE > (ahead[aboard - amount - 1] ?? 0))
+      amount++;
+    if (amount > 0)
+      return {
+        type: 'sell',
+        good,
+        amount,
+        why:
+          amount < aboard
+            ? 'The rest should fetch more further on'
+            : 'Little more to be had further on, and the money is useful now',
+      };
+  }
+  return undefined;
+};
+
+/** Less than this over what it cost is not worth the risk. */
+const WORTH_IT = 1.12;
+const LEAST_TRADE = 3;
+
+/** Fills the space and money to spare with whatever should gain most further on. */
+const seeToCargo = (voyage: Voyage, leg: Leg, habits: Habits): Order => {
+  const { holds } = SHIPS[voyage.ship.kind];
+  let room = (habits.fullLoad - loadOf(voyage)) * holds;
+  // Less is kept back as there are fewer ports left to pay for.
+  let spare = voyage.money - (habits.reserve * milesHome(voyage.port)) / milesHome('portsmouth');
+  const wares = CARGO.filter((good) => isOffered(voyage.port, good)).map((good) => {
+    const price = priceOf(voyage.seed, voyage.port, good);
+    const aboard = held(voyage, good);
+    const most = Math.max(0, Math.floor(Math.min(room / GOODS[good].tonnes, spare / price)));
+    return { good, price, bought: 0, ahead: hopes(good, aboard + most, marketsAhead(leg)).slice(aboard) };
+  });
+  const gain = ({ price, bought, ahead }: (typeof wares)[number]) => (ahead[bought] ?? 0) / price;
+  for (;;) {
+    const able = wares.filter((w) => gain(w) >= WORTH_IT && w.price <= spare && GOODS[w.good].tonnes <= room);
+    const best = able.toSorted((a, b) => gain(b) - gain(a))[0];
+    if (!best) break;
+    best.bought++;
+    spare -= best.price;
+    room -= GOODS[best.good].tonnes;
+  }
+  const buy = wares.find((w) => w.bought >= LEAST_TRADE);
+  if (!buy) return undefined;
+  const profit = Math.round((((buy.ahead[0] ?? 0) - buy.price) / buy.price) * 100);
+  return {
+    type: 'buy',
+    good: buy.good,
+    amount: buy.bought,
+    why: `It should sell for up to ${profit}% more further on`,
+  };
 };
 
 /** Food and water for a long passage can push her past a safe load, so some cargo goes ashore. */
 const lighten = (voyage: Voyage, habits: Habits): Order => {
   const extra = (loadOf(voyage) - Math.max(1, habits.fullLoad)) * SHIPS[voyage.ship.kind].holds;
-  const good = (['ironware', 'cloth'] as const).find((each) => amountOf(voyage.stores, each) >= 1);
+  const [good] = inHold(voyage);
   if (extra <= 0 || !good) return undefined;
-  const amount = Math.min(Math.floor(amountOf(voyage.stores, good)), Math.ceil(extra / GOODS[good].tonnes));
+  const amount = Math.min(held(voyage, good), Math.ceil(extra / GOODS[good].tonnes));
   return { type: 'sell', good, amount, why: 'She sits too low to be safe' };
 };
 
@@ -189,11 +258,12 @@ const LONGEST_REST = 14;
 const inPort = (voyage: Voyage, habits: Habits): Order => {
   const leg = chooseLeg(voyage);
   const chores =
+    sellHere(voyage, leg) ??
     seeToCrew(voyage, habits) ??
     stock(voyage, leg, habits, ['water', 'salt-meat', 'biscuit', 'lemons', 'fresh-food']) ??
     seeToShip(voyage, habits) ??
     stock(voyage, leg, habits, ['timber', 'canvas', 'medicine']) ??
-    seeToCargo(voyage, habits) ??
+    seeToCargo(voyage, leg, habits) ??
     lighten(voyage, habits);
   if (chores) return chores;
   if (voyage.crew.length < fewestHands(voyage))

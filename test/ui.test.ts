@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LEGS } from '../src/content/ports.ts';
+import { NOTES } from '../src/content/notes.ts';
+import { LEGS, PORTS, type PortId } from '../src/content/ports.ts';
 import { attempt } from '../src/sim/commands.ts';
 import { milesOf, placeAlong } from '../src/sim/route.ts';
 import type { Voyage } from '../src/sim/types.ts';
@@ -114,6 +115,20 @@ describe('the screens', () => {
     }
     expect(nextToStock(voyage, plan)).toBeUndefined();
     expect(worries(voyage, plan).filter((w) => /Food|Water/.test(w))).toEqual([]);
+  });
+
+  it('give every port a sourced note and say what cargo should fetch', () => {
+    for (const port of Object.keys(PORTS) as PortId[]) {
+      expect(NOTES[port].length, port).toBeGreaterThan(0);
+      for (const note of NOTES[port]) expect(note.url).toMatch(/^https:/);
+      const page = panel({ ...createVoyage(4), port }, { tab: 'Ashore', plan: 'singapore' });
+      expect(page).toContain(NOTES[port][0]?.source);
+    }
+    const cargo = panel(createVoyage(4), { tab: 'Cargo', plan: 'praia' });
+    expect(cargo).toMatch(/Said to fetch £\d+.* in Praia.* in Singapore/);
+    expect(cargo).not.toContain('Pepper');
+    const end = played(4, (v) => Boolean(v.ended));
+    expect(endCard(end, '')).toContain(NOTES.singapore[0]?.source);
   });
 
   it('warn about an overloaded ship', () => {

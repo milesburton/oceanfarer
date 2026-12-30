@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { GOOD_IDS } from '../src/content/goods.ts';
+import { GOOD_IDS, type GoodId } from '../src/content/goods.ts';
 import type { PortId } from '../src/content/ports.ts';
 import { PORTS } from '../src/content/ports.ts';
 import { ROLES, type Role, SHIPS, type ShipKind } from '../src/content/ships.ts';
 import { CAREFUL, type Habits, orderFor } from '../src/sim/captain.ts';
 import { attempt } from '../src/sim/commands.ts';
+import { isForHire, isOffered, priceOf, saleValue, sellPrice } from '../src/sim/market.ts';
 import { hash, pick } from '../src/sim/random.ts';
 import { deserialise, serialise } from '../src/sim/save.ts';
 import { loadOf, milesToday, wearToday } from '../src/sim/ship.ts';
@@ -50,7 +51,7 @@ describe('orders', () => {
 
   it('takes back what was bought today, and pays less for it later', () => {
     const start = createVoyage(1);
-    for (const good of GOOD_IDS) {
+    for (const good of GOOD_IDS.filter((each) => isOffered('portsmouth', each))) {
       const after = must(start, { type: 'buy', good, amount: 3 }, { type: 'sell', good, amount: 3 });
       expect(after.money, good).toBe(start.money);
       expect(after.stores).toEqual([]);
@@ -96,9 +97,63 @@ describe('orders', () => {
     const owed = { ...PROVISIONED, crew: PROVISIONED.crew.map((s) => ({ ...s, unpaid: 60 })) };
     const [first] = owed.crew;
     const after = must(owed, { type: 'dismiss', id: first?.id ?? 0 });
-    expect(owed.money - after.money).toBe(100);
+    expect(owed.money - after.money).toBe(2 * ROLES.sailor.wage);
     expect(must(owed, { type: 'payCrew' }).crew.every((s) => s.unpaid === 0)).toBe(true);
     expect(loadOf(must(owed, { type: 'jettison', good: 'water', amount: 5 }))).toBeLessThan(loadOf(owed));
+  });
+});
+
+describe('markets', () => {
+  const cargo = (port: PortId, good: GoodId, amount: number): Voyage => ({
+    ...createVoyage(5),
+    port,
+    day: 90,
+    stores: [{ good, amount, day: 0 }],
+  });
+
+  it('pay less for each one sold, and the same however the sale is split', () => {
+    const start = cargo('cape-town', 'cloth', 80);
+    const once = must(start, { type: 'sell', good: 'cloth', amount: 60 });
+    const twice = must(
+      start,
+      { type: 'sell', good: 'cloth', amount: 25 },
+      { type: 'sell', good: 'cloth', amount: 35 },
+    );
+    expect(once.money).toBe(twice.money);
+    expect(once.money - start.money).toBe(saleValue(start, 'cloth', 60));
+    expect(sellPrice(once, 'cloth')).toBeLessThan(sellPrice(start, 'cloth') * 0.8);
+    expect(sellPrice(once, 'ironware')).toBe(sellPrice(start, 'ironware'));
+  });
+
+  it('never let a cargo be sold for more than it costs in the same port', () => {
+    for (const port of Object.keys(PORTS) as PortId[])
+      for (const good of GOOD_IDS)
+        for (const seed of [1, 2, 3])
+          expect(sellPrice({ seed, port, sold: {} }, good)).toBeLessThanOrEqual(priceOf(seed, port, good));
+  });
+
+  it('forget what was sold once she reaches the next port', () => {
+    const sold = must(cargo('penang', 'cloth', 80), { type: 'sell', good: 'cloth', amount: 40 });
+    const voyage: Voyage = {
+      ...sold,
+      port: 'port-louis',
+      crew: PROVISIONED.crew,
+      passage: { to: 'penang', miles: 1, sailed: 0, days: 0 },
+    };
+    expect(advanceDay(voyage)).toMatchObject({ port: 'penang', sold: {} });
+  });
+
+  it('only sell the cargo each place deals in, and only hire who is there', () => {
+    expect(problem(createVoyage(1), { type: 'buy', good: 'pepper', amount: 1 })).toMatch(/Nobody here/);
+    expect(problem(cargo('penang', 'cloth', 1), { type: 'buy', good: 'pepper', amount: 1 })).toBeUndefined();
+    const seeds = Array.from({ length: 40 }, (_, seed) => seed);
+    const surgeons = seeds.filter((seed) => isForHire(seed, 'praia', 'surgeon'));
+    expect(surgeons.length).toBeGreaterThan(10);
+    expect(surgeons.length).toBeLessThan(35);
+    const without = seeds.find((seed) => !surgeons.includes(seed)) as number;
+    const there = { ...createVoyage(without), port: 'praia' as const };
+    expect(problem(there, { type: 'hire', role: 'surgeon' })).toMatch(/No surgeon/);
+    expect(seeds.every((seed) => isForHire(seed, 'praia', 'sailor'))).toBe(true);
   });
 });
 
@@ -199,6 +254,22 @@ describe('the automatic captain', () => {
     expect(log.find((entry) => entry.text.startsWith('Bought lemons'))?.why).toMatch(/scurvy.*days to/);
   });
 
+  it('trades along the way, and avoids goods wanted only in Britain', () => {
+    const logs = Array.from({ length: 60 }, (_, i) => {
+      let voyage = createVoyage(i + 1);
+      const seen: string[] = [];
+      while (!voyage.ended && voyage.day < 1000) {
+        voyage = commandShip({ ...voyage, log: [] });
+        seen.push(...voyage.log.map((entry) => entry.text));
+        voyage = advanceDay(voyage);
+      }
+      return seen.join();
+    });
+    expect(logs.filter((log) => /Sold (cloth|ironware)/.test(log)).length).toBeGreaterThan(50);
+    expect(logs.some((log) => /Bought pepper/.test(log))).toBe(true);
+    expect(logs.some((log) => /Bought (sugar|cinnamon)/.test(log))).toBe(false);
+  });
+
   it('gives up when nobody can be hired', () => {
     const broke = finish(3);
     const end = commandShip({ ...createVoyage(3), money: 0 });
@@ -259,6 +330,12 @@ describe('saves', () => {
     let [a, b] = [voyage, loaded as Voyage];
     for (let day = 0; day < 40; day++) [a, b] = [playDay(a), playDay(b)];
     expect(b).toEqual(a);
+  });
+
+  it('from before cargo prices fell still load and play on', () => {
+    const { sold: _, ...old } = createVoyage(12, true);
+    const loaded = deserialise(JSON.stringify({ version: 1, voyage: old }));
+    expect(loaded).toEqual(createVoyage(12, true));
   });
 
   it('refuse damaged text and versions from the future', () => {

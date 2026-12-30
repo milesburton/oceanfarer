@@ -17,28 +17,98 @@ export type Place = readonly [number, number];
 export interface Port {
   readonly name: string;
   readonly at: Place;
-  /** Price compared with the usual one. Placeholders until stage 4 checks what each port traded in. */
+  /** Price compared with the usual one. Invented, but shaped by the trades in `notes.ts`. */
   readonly prices: Partial<Readonly<Record<GoodId, number>>>;
+  /** Cargo on sale here. Every port buys all kinds and sells ship's stores. */
+  readonly offers: readonly GoodId[];
+  /** How much its merchants can take, compared with a middling port. */
+  readonly size: number;
+  /** What its shipwrights charge, compared with Portsmouth. */
+  readonly yard: number;
 }
 
 export const PORTS: Readonly<Record<PortId, Port>> = {
-  portsmouth: { name: 'Portsmouth', at: [50.8, -1.1], prices: {} },
-  funchal: { name: 'Funchal, Madeira', at: [32.65, -16.9], prices: { lemons: 0.7, timber: 1.2, cloth: 1.1 } },
-  praia: { name: 'Praia, Cape Verde', at: [14.9, -23.5], prices: { water: 2, timber: 1.6, canvas: 1.5 } },
-  freetown: { name: 'Freetown', at: [8.5, -13.25], prices: { timber: 0.8, canvas: 1.5, cloth: 1.25 } },
+  portsmouth: {
+    name: 'Portsmouth',
+    at: [50.8, -1.1],
+    prices: { wine: 1.1, sugar: 1.6, cinnamon: 1.7, pepper: 1.6 },
+    offers: ['cloth', 'ironware'],
+    size: 2,
+    yard: 1,
+  },
+  funchal: {
+    name: 'Funchal, Madeira',
+    at: [32.65, -16.9],
+    prices: { lemons: 0.7, timber: 1.2, cloth: 1.2, ironware: 1.2, wine: 0.75, sugar: 1.4 },
+    offers: ['wine'],
+    size: 0.4,
+    yard: 1.2,
+  },
+  praia: {
+    name: 'Praia, Cape Verde',
+    at: [14.9, -23.5],
+    prices: { water: 2, timber: 1.6, canvas: 1.5, cloth: 1.3, ironware: 1.25, salt: 0.7, sugar: 1.4 },
+    offers: ['salt'],
+    size: 0.3,
+    yard: 1.6,
+  },
+  freetown: {
+    name: 'Freetown',
+    at: [8.5, -13.25],
+    prices: { timber: 0.6, canvas: 1.5, cloth: 1.45, ironware: 1.45, wine: 1.1, salt: 1.3, sugar: 1.4 },
+    offers: [],
+    size: 0.5,
+    yard: 1.1,
+  },
   'cape-town': {
     name: 'Cape Town',
     at: [-33.9, 18.4],
-    prices: { 'fresh-food': 0.8, cloth: 1.3, ironware: 1.3 },
+    prices: { 'fresh-food': 0.8, cloth: 1.6, ironware: 1.6, wine: 0.8, salt: 1.1, sugar: 1.2 },
+    offers: [],
+    size: 1,
+    yard: 1,
   },
-  'port-louis': { name: 'Port Louis, Mauritius', at: [-20.15, 57.5], prices: { cloth: 1.5, ironware: 1.5 } },
+  'port-louis': {
+    name: 'Port Louis, Mauritius',
+    at: [-20.15, 57.5],
+    prices: { cloth: 1.75, ironware: 1.8, wine: 1.25, salt: 1.3, sugar: 0.9 },
+    offers: ['sugar'],
+    size: 0.8,
+    yard: 1,
+  },
   galle: {
     name: 'Galle, Ceylon',
     at: [6.03, 80.2],
-    prices: { 'fresh-food': 0.8, cloth: 1.65, ironware: 1.6 },
+    prices: { 'fresh-food': 0.8, cloth: 1.8, ironware: 1.75, wine: 1.35, sugar: 0.9, cinnamon: 0.9 },
+    offers: ['cinnamon'],
+    size: 0.6,
+    yard: 1.1,
   },
-  penang: { name: 'Penang', at: [5.4, 100.35], prices: { timber: 0.8, cloth: 1.9, ironware: 1.85 } },
-  singapore: { name: 'Singapore', at: [1.28, 103.85], prices: { cloth: 2.1, ironware: 2.1 } },
+  penang: {
+    name: 'Penang',
+    at: [5.4, 100.35],
+    prices: {
+      timber: 0.8,
+      cloth: 1.9,
+      ironware: 1.85,
+      wine: 1.4,
+      salt: 1.3,
+      sugar: 0.85,
+      cinnamon: 0.9,
+      pepper: 0.8,
+    },
+    offers: ['pepper'],
+    size: 0.9,
+    yard: 0.9,
+  },
+  singapore: {
+    name: 'Singapore',
+    at: [1.28, 103.85],
+    prices: { cloth: 2.1, ironware: 2.1, wine: 1.5, salt: 1.4, sugar: 0.8, cinnamon: 0.9, pepper: 1.15 },
+    offers: [],
+    size: 1.8,
+    yard: 1,
+  },
 };
 
 export interface Leg {

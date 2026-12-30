@@ -1,10 +1,11 @@
-import { GOOD_IDS, GOODS, type GoodId } from '../content/goods.ts';
+import { CARGO, GOOD_IDS, GOODS, type GoodId } from '../content/goods.ts';
+import { NOTES } from '../content/notes.ts';
 import { PORTS, type PortId } from '../content/ports.ts';
 import { ROLES, type Role, SHIPS, type ShipKind } from '../content/ships.ts';
 import { daysFor, wantedStores } from '../sim/captain.ts';
 import { attempt } from '../sim/commands.ts';
 import { wagesOwed } from '../sim/crew.ts';
-import { priceOf, sellPrice } from '../sim/market.ts';
+import { isForHire, isOffered, priceOf, sellPrice, usualSale } from '../sim/market.ts';
 import { type Outlook, outlookOf } from '../sim/outlook.ts';
 import { findLeg, legsFrom, milesOf } from '../sim/route.ts';
 import { mendsBy, REFIT, refitCost, SPARE } from '../sim/ship.ts';
@@ -14,7 +15,7 @@ import { PURSE, weatherToday, worthOf } from '../sim/voyage.ts';
 import { date, days, miles, money, units } from './format.ts';
 import { button, escaped, type Mood, meter } from './html.ts';
 
-export const TABS = ['Ship', 'Crew', 'Stores', 'Cargo', 'Sail'] as const;
+export const TABS = ['Ashore', 'Ship', 'Crew', 'Stores', 'Cargo', 'Sail'] as const;
 export type Tab = (typeof TABS)[number];
 
 export interface Desk {
@@ -95,7 +96,7 @@ const crewTab = (voyage: Voyage): string => {
     .map((role) => {
       const { name, wage, use } = ROLES[role];
       const aboard = voyage.crew.filter((s) => s.role === role).length;
-      return `<li class="pair"><div><strong>${name}</strong> <span class="count">${aboard}</span> ${money(wage)} a month<br><small>${use}</small></div>${order(
+      return `<li class="pair"><div><strong>${name}</strong> <span class="count">${aboard}</span> ${money(wage)} a month<br><small>${isForHire(voyage.seed, voyage.port, role) ? use : 'Nobody here wants this work'}</small></div>${order(
         voyage,
         'Hire',
         { type: 'hire', role },
@@ -109,7 +110,7 @@ const crewTab = (voyage: Voyage): string => {
 <p class="row">${order(voyage, owed > 0 ? `Pay the crew ${money(owed)}` : 'Nobody is owed pay', { type: 'payCrew' })}</p>${crewList(voyage)}`;
 };
 
-const NOTES: Readonly<Partial<Record<GoodId, string>>> = {
+const USES: Readonly<Partial<Record<GoodId, string>>> = {
   'salt-meat': 'Keeps for over a year',
   biscuit: 'Keeps about eight months',
   'fresh-food': 'Prevents scurvy, but rots in two weeks',
@@ -120,12 +121,21 @@ const NOTES: Readonly<Partial<Record<GoodId, string>>> = {
   medicine: 'Helps with fever',
   cloth: 'Light for its value',
   ironware: 'Heavy for its value',
+  wine: 'Improves on the voyage',
+  salt: 'Cheap and bulky',
+  sugar: 'Wanted most in Britain',
+  cinnamon: 'Wanted most in Britain',
+  pepper: 'Traded all over the east',
 };
 
-const goodRow = (voyage: Voyage, good: GoodId, advice?: number): string => {
+const goodRow = (voyage: Voyage, good: GoodId, advice?: number, hearsay = ''): string => {
   const { name, unit } = GOODS[good];
   const held = amountOf(voyage.stores, good);
   const short = advice !== undefined && wholeUnits(voyage.stores, good) < advice;
+  const buys = `sells for ${money(sellPrice(voyage, good))}`;
+  const price = isOffered(voyage.port, good)
+    ? `${money(priceOf(voyage.seed, voyage.port, good))} a ${unit}, ${buys}`
+    : `A ${unit} ${buys}`;
   const trade = (type: 'buy' | 'sell', amount: number) =>
     order(
       voyage,
@@ -133,9 +143,7 @@ const goodRow = (voyage: Voyage, good: GoodId, advice?: number): string => {
       { type, good, amount },
       `${type === 'buy' ? 'Buy' : 'Sell'} ${amount} ${name.toLowerCase()}`,
     );
-  return `<li><div><strong>${name}</strong> <small>${money(priceOf(voyage.seed, voyage.port, good))} a ${unit}, sells for ${money(
-    sellPrice(voyage.seed, voyage.port, good),
-  )}. ${NOTES[good] ?? ''}</small></div><div class="trade">${trade('sell', 10)}${trade('sell', 1)}<output>${units(held)}</output>${trade(
+  return `<li><div><strong>${name}</strong> <small>${price}. ${USES[good] ?? ''}${hearsay}</small></div><div class="trade">${trade('sell', 10)}${trade('sell', 1)}<output>${units(held)}</output>${trade(
     'buy',
     1,
   )}${trade('buy', 10)}${advice === undefined ? '' : `<small class="${short ? 'short' : ''}">mate says ${advice}</small>`}</div></li>`;
@@ -178,11 +186,39 @@ ${voyage.crew.length > 0 ? supplies(outlookOf(voyage), need) : '<p><strong>Hire 
 <ul class="goods">${rows}</ul>`;
 };
 
-const cargoTab = (voyage: Voyage): string =>
-  `<h2>Cargo</h2><p>Goods to sell further east. Whatever is left is sold when you reach Singapore. Keep some money back for the ports on the way.</p>
-<ul class="goods">${GOOD_IDS.filter((good) => GOODS[good].kind === 'cargo')
-    .map((good) => goodRow(voyage, good))
-    .join('')}</ul>`;
+const cargoTab = (voyage: Voyage, plan: PortId): string => {
+  const ahead = [...new Set<PortId>([plan, 'singapore'])];
+  const rows = CARGO.filter((good) => isOffered(voyage.port, good) || amountOf(voyage.stores, good) > 0)
+    .map((good) => {
+      const fetches = ahead.map(
+        (port) => `${money(usualSale(port, good))} in ${PORTS[port].name.replace(/,.*/, '')}`,
+      );
+      return goodRow(voyage, good, undefined, `<br>Said to fetch ${fetches.join(' and ')}`);
+    })
+    .join('');
+  return `<h2>Cargo</h2><p>Buy where goods are cheap and sell where they are wanted. The more you sell in one port, the less it pays, so do not save everything for Singapore. Keep some money back for wages and food.</p>
+${rows ? `<ul class="goods">${rows}</ul>` : '<p>There is no cargo on sale here, and none aboard to sell.</p>'}`;
+};
+
+/** What is known about a place, with where to read more. */
+const notes = (port: PortId): string =>
+  NOTES[port]
+    .map(
+      ({ text, source, url }) =>
+        `<p class="note">${escaped(text)} <a href="${escaped(url)}" target="_blank" rel="noopener">${escaped(source)}</a></p>`,
+    )
+    .join('');
+
+const listed = (words: readonly string[]): string =>
+  words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : (words[0] ?? '');
+
+const ashoreTab = ({ port }: Voyage): string => {
+  const { name, offers, yard } = PORTS[port];
+  const yards = yard > 1.05 ? 'Repairs cost more here' : yard < 0.95 ? 'Repairs are cheap here' : '';
+  const wares = listed(offers.map((good) => GOODS[good].name.toLowerCase()));
+  return `<h2>${name}</h2><p>${wares ? `On sale for trade: ${wares}.` : 'No cargo is on sale, but merchants will buy yours.'}${yards ? ` ${yards}.` : ''}</p>
+<h3>About this place</h3>${notes(port)}`;
+};
 
 /** What would worry a sensible mate about leaving now. */
 export const worries = (voyage: Voyage, plan: PortId): readonly string[] => {
@@ -240,10 +276,11 @@ const sailProblem = (voyage: Voyage, to: PortId): string => {
 const inPort = (voyage: Voyage, { tab, plan }: Desk): string => {
   const tabs = TABS.map((name) => button(name, { ask: 'tab', to: name }, { pressed: name === tab })).join('');
   const pages: Readonly<Record<Tab, () => string>> = {
+    Ashore: () => ashoreTab(voyage),
     Ship: () => shipTab(voyage),
     Crew: () => crewTab(voyage),
     Stores: () => storesTab(voyage, plan),
-    Cargo: () => cargoTab(voyage),
+    Cargo: () => cargoTab(voyage, plan),
     Sail: () => sailTab(voyage, plan),
   };
   return `<nav class="tabs" aria-label="In port">${tabs}</nav>${loadPicture(outlookOf(voyage).load)}<div class="page">${pages[tab]()}</div>`;
@@ -316,5 +353,5 @@ ${deaths.map(([cause, count]) => `<li>${count} died of ${CAUSES[cause]}</li>`).j
 ${line(tally.deserters > 0, `${tally.deserters} deserted`)}
 ${line(tally.storms > 0, `${days(tally.storms)} of storm`)}
 ${line(tally.overloadedDays > 0, `${days(tally.overloadedDays)} overloaded`)}
-${line(tally.spoiled >= 1, `${Math.round(tally.spoiled)} loads of food rotted`)}</ul><p class="row">${again}</p>`;
+${line(tally.spoiled >= 1, `${Math.round(tally.spoiled)} loads of food rotted`)}</ul>${arrived ? notes('singapore') : ''}<p class="row">${again}</p>`;
 };

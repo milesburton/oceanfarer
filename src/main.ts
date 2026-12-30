@@ -67,7 +67,7 @@ const update = (next: Voyage): void => {
   const moved = next.day !== voyage.day;
   if (moved) before = next.passage ? placeOf(voyage) : placeOf(next);
   if (next.port !== voyage.port || (voyage.passage && !next.passage))
-    desk = { tab: next.port === 'portsmouth' ? 'Ship' : 'Stores', plan: firstPort(next.port) };
+    desk = { tab: 'Ashore', plan: firstPort(next.port) };
   if (next.passage && !voyage.passage) [clock, before] = [0, placeOf(next)];
   voyage = next;
   stale = true;

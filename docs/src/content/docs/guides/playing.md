@@ -7,11 +7,13 @@ description: From fitting out in Portsmouth to selling up in Singapore.
 
 Time stands still until you sail or choose to rest a day. The tabs cover everything there is to do:
 
+- **Ashore:** what the port sells, and a short history with links to read more.
 - **Ship:** her condition, repairs and, in Portsmouth, a choice of three ships.
 - **Crew:** hire, pay and pay off. Hire before buying stores, so the mate can say how much everyone will eat.
 - **Stores:** food, water, lemons, spares and medicine. The mate's advice is for the port chosen under Sail. Anything
   bought today can go back at the same price.
-- **Cargo:** goods to sell further east.
+- **Cargo:** goods to buy and sell, and what they are said to fetch further on. The more you sell in one port, the less it
+  pays.
 - **Sail:** where to go next, how far it is, and what worries the mate.
 
 The picture of the ship sinks as you load her. If the dashed line goes under, she is overloaded.

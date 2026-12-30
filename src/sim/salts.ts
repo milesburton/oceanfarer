@@ -12,5 +12,6 @@ export const SALT = {
   reserves: 34,
   desert: 35,
   price: 41,
+  hiring: 42,
   route: 51,
 } as const;

@@ -3,7 +3,7 @@ import { PORTS } from '../content/ports.ts';
 import { ROLES, SHIPS } from '../content/ships.ts';
 import { deserters, recruit, wagesOwed } from './crew.ts';
 import { withLog } from './log.ts';
-import { priceOf, sellPrice } from './market.ts';
+import { isForHire, isOffered, priceOf, saleValue } from './market.ts';
 import { clamp } from './random.ts';
 import { findLeg, milesOf } from './route.ts';
 import { loadOf, MOST_LOAD, mendsBy, REFIT, refitCost, SPARE } from './ship.ts';
@@ -73,6 +73,7 @@ const attemptInPort = (voyage: Voyage, command: Command): Outcome | undefined =>
     }
     case 'buy': {
       if (!whole(command.amount)) return no('Buy a whole number');
+      if (!isOffered(port, command.good)) return no('Nobody here has any to sell');
       const cost = priceOf(seed, port, command.good) * command.amount;
       if (cost > money) return no(NO_MONEY);
       const { name, unit } = GOODS[command.good];
@@ -98,9 +99,8 @@ const attemptInPort = (voyage: Voyage, command: Command): Outcome | undefined =>
           {
             ...voyage,
             money:
-              money +
-              returned * priceOf(seed, port, command.good) +
-              rest * sellPrice(seed, port, command.good),
+              money + returned * priceOf(seed, port, command.good) + saleValue(voyage, command.good, rest),
+            sold: { ...voyage.sold, [command.good]: (voyage.sold[command.good] ?? 0) + rest },
             stores: removeStores(returnToday(stores, command.good, returned, voyage.day), command.good, rest),
           },
           `Sold ${name.toLowerCase()}: ${count(command.amount, unit)}`,
@@ -110,6 +110,7 @@ const attemptInPort = (voyage: Voyage, command: Command): Outcome | undefined =>
     }
     case 'hire': {
       const { name, wage } = ROLES[command.role];
+      if (!isForHire(seed, port, command.role)) return no(`No ${name.toLowerCase()} here wants a ship`);
       if (crew.length >= SHIPS[voyage.ship.kind].berths) return no('Every berth is taken');
       if (wage > money) return no(`${NO_MONEY}: they want a month's pay in advance`);
       const sailor = recruit(seed, voyage.nextSailor, command.role);

@@ -3,7 +3,7 @@ import { PORTS } from '../content/ports.ts';
 import { ROLES, SHIPS } from '../content/ships.ts';
 import type { Voyage } from './types.ts';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 type Loose = Readonly<Record<string, unknown>>;
 const isRecord = (value: unknown): value is Loose =>
@@ -11,10 +11,13 @@ const isRecord = (value: unknown): value is Loose =>
 const oneOf = (table: object, key: unknown): boolean => typeof key === 'string' && Object.hasOwn(table, key);
 
 /** Each entry turns a save of that version into the next one. */
-const UPGRADES: Readonly<Record<number, (old: Loose) => Loose>> = {};
+const UPGRADES: Readonly<Record<number, (old: Loose) => Loose>> = {
+  1: (old) => ({ ...old, sold: {} }),
+};
 
 const isVoyage = (value: unknown): value is Voyage => {
-  if (!isRecord(value) || !isRecord(value.ship) || !isRecord(value.tally)) return false;
+  if (!isRecord(value) || !isRecord(value.ship) || !isRecord(value.tally) || !isRecord(value.sold))
+    return false;
   const numbers = [value.seed, value.day, value.money, value.morale, value.nextSailor, value.inPortSince];
   return (
     [...numbers, value.ship.hull, value.ship.sails].every(Number.isFinite) &&

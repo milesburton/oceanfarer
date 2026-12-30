@@ -35,6 +35,11 @@ test('a whole voyage by hand', async ({ page }) => {
   await press(page, '×3');
   for (const next of ['Cape Town', 'Singapore']) {
     await expect(page.locator('#log li').first()).toContainText('Reached', { timeout: 60_000 });
+    await expect(page.getByRole('heading', { name: 'About this place' })).toBeVisible();
+    await press(page, 'Cargo');
+    const sell = page.getByRole('button', { name: 'Sell 1 cloth', exact: true });
+    await sell.click();
+    await expect(page.locator('#log li').first()).toContainText('Sold cloth: 1 bale');
     await press(page, 'Crew');
     const pay = page.getByRole('button', { name: /^Pay the crew/ });
     if ((await pay.count()) > 0) await pay.click();
@@ -98,7 +103,7 @@ test('the screens fit a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, '?seed=7');
   await press(page, 'I will be captain');
-  for (const tab of ['Ship', 'Crew', 'Stores', 'Cargo', 'Sail']) {
+  for (const tab of ['Ashore', 'Ship', 'Crew', 'Stores', 'Cargo', 'Sail']) {
     await press(page, tab);
     const wide = await page.locator('#panel').evaluate((e) => e.scrollWidth > e.clientWidth);
     expect(wide, tab).toBe(false);

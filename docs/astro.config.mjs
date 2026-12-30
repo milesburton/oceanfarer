@@ -17,6 +17,7 @@ export default defineConfig({
           label: 'Reference',
           items: [
             { label: 'Rules of the voyage', slug: 'reference/voyage' },
+            { label: 'Ports and trade', slug: 'reference/trade' },
             { label: 'The automatic captain', slug: 'reference/captain' },
             { label: 'Sailing the ship', slug: 'reference/sailing' },
             { label: 'Credits and licences', slug: 'reference/credits' },
