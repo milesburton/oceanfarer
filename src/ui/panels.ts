@@ -1,0 +1,320 @@
+import { GOOD_IDS, GOODS, type GoodId } from '../content/goods.ts';
+import { PORTS, type PortId } from '../content/ports.ts';
+import { ROLES, type Role, SHIPS, type ShipKind } from '../content/ships.ts';
+import { daysFor, wantedStores } from '../sim/captain.ts';
+import { attempt } from '../sim/commands.ts';
+import { wagesOwed } from '../sim/crew.ts';
+import { priceOf, sellPrice } from '../sim/market.ts';
+import { type Outlook, outlookOf } from '../sim/outlook.ts';
+import { findLeg, legsFrom, milesOf } from '../sim/route.ts';
+import { mendsBy, REFIT, refitCost, SPARE } from '../sim/ship.ts';
+import { amountOf, wholeUnits } from '../sim/stores.ts';
+import type { Command, Part, Voyage } from '../sim/types.ts';
+import { PURSE, weatherToday, worthOf } from '../sim/voyage.ts';
+import { date, days, miles, money, units } from './format.ts';
+import { button, escaped, type Mood, meter } from './html.ts';
+
+export const TABS = ['Ship', 'Crew', 'Stores', 'Cargo', 'Sail'] as const;
+export type Tab = (typeof TABS)[number];
+
+export interface Desk {
+  readonly tab: Tab;
+  readonly plan: PortId;
+}
+
+/** A button for an order, greyed out with the reason when it cannot be done. */
+const order = (voyage: Voyage, label: string, command: Command, name?: string): string => {
+  const outcome = attempt(voyage, command);
+  const problem = 'problem' in outcome ? outcome.problem : undefined;
+  return button(label, command, {
+    disabled: voyage.auto || Boolean(problem),
+    ...(name ? { name: problem ? `${name}: ${problem}` : name } : {}),
+  });
+};
+
+export const loadWords = (load: number): readonly [string, Mood] =>
+  load > 1
+    ? ['Overloaded: slow, and a storm could swamp her', 'bad']
+    : load > 0.9
+      ? ['Fully laden', 'poor']
+      : load > 0.4
+        ? ['Well laden', 'good']
+        : ['Riding high', 'good'];
+
+/** The ship from the side, sinking as she is loaded, with a line at the safe limit. */
+export const loadPicture = (load: number): string => {
+  const sink = Math.min(1.6, load) * 20;
+  const [words, mood] = loadWords(load);
+  return `<figure class="load ${mood}"><svg viewBox="0 -44 200 118" role="img" aria-label="${words}">
+<g transform="translate(0 ${sink.toFixed(1)})"><path class="mast" d="M66 14V-34M118 14V-40M48 -20h36M98 -26h40"/><path class="timber" d="M18 6h30v7h92l44-9q-8 26-24 38H40Q24 36 18 6z"/><path class="limit" d="M25 26h146"/></g>
+<path class="water" d="M0 46h200v28H0z"/></svg>
+<figcaption>${words} <small>${Math.round(load * 100)}% of a safe load</small></figcaption></figure>`;
+};
+
+const condition = (value: number): Mood => (value >= 70 ? 'good' : value >= 40 ? 'poor' : 'bad');
+const partMeter = (label: string, value: number): string =>
+  meter(label, value / 100, `${Math.round(value)}%`, condition(value));
+
+const mendButton = (voyage: Voyage, part: Part): string =>
+  order(voyage, `Mend ${part} (+${mendsBy(voyage, part)}, 1 ${SPARE[part]})`, { type: 'mend', part });
+
+const shipTab = (voyage: Voyage): string => {
+  const { ship, port } = voyage;
+  const market = (Object.keys(SHIPS) as ShipKind[])
+    .map((kind) => {
+      const { name, price, holds, hands, berths } = SHIPS[kind];
+      const mine = kind === ship.kind;
+      return `<li class="pair"><div><strong>${name}</strong> ${money(price)}<br><small>Carries ${holds} tonnes. Needs ${hands} people, sleeps ${berths}.</small></div>${
+        mine ? '<em>Yours</em>' : order(voyage, 'Buy her', { type: 'chooseShip', kind }, `Buy the ${name}`)
+      }</li>`;
+    })
+    .join('');
+  const refit = (part: Part) =>
+    order(voyage, `Refit ${part} (+${REFIT}, ${money(refitCost(voyage))})`, { type: 'refit', part });
+  return `<h2>${SHIPS[ship.kind].name}</h2>${partMeter('Hull', ship.hull)}${partMeter('Sails', ship.sails)}
+<p class="row">${refit('hull')}${refit('sails')}</p><p class="row">${mendButton(voyage, 'hull')}${mendButton(voyage, 'sails')}</p>
+${port === 'portsmouth' ? `<h3>Ships for sale</h3><ul class="cards">${market}</ul>` : ''}`;
+};
+
+const crewList = (voyage: Voyage): string =>
+  voyage.crew.length === 0
+    ? '<p>Nobody has signed on yet.</p>'
+    : `<ul class="crew">${voyage.crew
+        .map((s) => {
+          const state = s.fever > 0 ? 'fever' : s.reserves === 0 ? 'scurvy' : s.health < 60 ? 'weak' : 'well';
+          return `<li class="${state}"><span>${escaped(s.name)}</span><span>${ROLES[s.role].name}</span><span>${state}</span>${
+            voyage.passage ? '' : order(voyage, '×', { type: 'dismiss', id: s.id }, `Pay off ${s.name}`)
+          }</li>`;
+        })
+        .join('')}</ul>`;
+
+const crewTab = (voyage: Voyage): string => {
+  const { hands, berths } = SHIPS[voyage.ship.kind];
+  const owed = wagesOwed(voyage.crew.filter((s) => s.unpaid > 0));
+  const roles = (Object.keys(ROLES) as Role[])
+    .map((role) => {
+      const { name, wage, use } = ROLES[role];
+      const aboard = voyage.crew.filter((s) => s.role === role).length;
+      return `<li class="pair"><div><strong>${name}</strong> <span class="count">${aboard}</span> ${money(wage)} a month<br><small>${use}</small></div>${order(
+        voyage,
+        'Hire',
+        { type: 'hire', role },
+        `Hire a ${name.toLowerCase()}`,
+      )}</li>`;
+    })
+    .join('');
+  return `<h2>Crew: ${voyage.crew.length} of ${berths} berths</h2>
+<p>She needs ${hands} fit people to sail well. The first month is paid in advance.</p>
+<ul class="cards">${roles}</ul>
+<p class="row">${order(voyage, owed > 0 ? `Pay the crew ${money(owed)}` : 'Nobody is owed pay', { type: 'payCrew' })}</p>${crewList(voyage)}`;
+};
+
+const NOTES: Readonly<Partial<Record<GoodId, string>>> = {
+  'salt-meat': 'Keeps for over a year',
+  biscuit: 'Keeps about eight months',
+  'fresh-food': 'Prevents scurvy, but rots in two weeks',
+  lemons: 'Prevent scurvy. Keep about six weeks',
+  water: 'Turns foul after two months',
+  timber: 'Mends the hull at sea',
+  canvas: 'Mends the sails at sea',
+  medicine: 'Helps with fever',
+  cloth: 'Light for its value',
+  ironware: 'Heavy for its value',
+};
+
+const goodRow = (voyage: Voyage, good: GoodId, advice?: number): string => {
+  const { name, unit } = GOODS[good];
+  const held = amountOf(voyage.stores, good);
+  const short = advice !== undefined && wholeUnits(voyage.stores, good) < advice;
+  const trade = (type: 'buy' | 'sell', amount: number) =>
+    order(
+      voyage,
+      `${type === 'buy' ? '+' : '−'}${amount}`,
+      { type, good, amount },
+      `${type === 'buy' ? 'Buy' : 'Sell'} ${amount} ${name.toLowerCase()}`,
+    );
+  return `<li><div><strong>${name}</strong> <small>${money(priceOf(voyage.seed, voyage.port, good))} a ${unit}, sells for ${money(
+    sellPrice(voyage.seed, voyage.port, good),
+  )}. ${NOTES[good] ?? ''}</small></div><div class="trade">${trade('sell', 10)}${trade('sell', 1)}<output>${units(held)}</output>${trade(
+    'buy',
+    1,
+  )}${trade('buy', 10)}${advice === undefined ? '' : `<small class="${short ? 'short' : ''}">mate says ${advice}</small>`}</div></li>`;
+};
+
+const supplies = (look: Outlook, need: number): string => {
+  const mood = (left: number): Mood => (left >= need * 1.2 ? 'good' : left >= need ? 'poor' : 'bad');
+  return `${meter('Food', look.foodDays / (need * 1.5), days(look.foodDays), mood(look.foodDays))}${meter(
+    'Water',
+    look.waterDays / (need * 1.5),
+    days(look.waterDays),
+    mood(look.waterDays),
+  )}`;
+};
+
+/** The first order that would bring a store up to what the mate advises. */
+export const nextToStock = (voyage: Voyage, plan: PortId): Command | undefined => {
+  const leg = findLeg(voyage.port, plan);
+  if (!leg) return undefined;
+  const wanted = Object.entries(wantedStores(voyage, leg)) as [GoodId, number][];
+  for (const [good, amount] of wanted) {
+    const lacking = amount - wholeUnits(voyage.stores, good);
+    const afford = Math.floor(voyage.money / priceOf(voyage.seed, voyage.port, good));
+    if (Math.min(lacking, afford) > 0) return { type: 'buy', good, amount: Math.min(lacking, afford) };
+  }
+  return undefined;
+};
+
+const storesTab = (voyage: Voyage, plan: PortId): string => {
+  const leg = findLeg(voyage.port, plan);
+  if (!leg) return '';
+  const need = daysFor(milesOf(leg));
+  const wanted = wantedStores(voyage, leg);
+  const rows = GOOD_IDS.filter((good) => GOODS[good].kind !== 'cargo')
+    .map((good) => goodRow(voyage, good, wanted[good] ?? 0))
+    .join('');
+  return `<h2>Stores</h2><p>${PORTS[plan].name} is about ${days(need)} away. Storms and calms can add many more.</p>
+${voyage.crew.length > 0 ? supplies(outlookOf(voyage), need) : '<p><strong>Hire a crew first, so the mate can say how much they will eat.</strong></p>'}
+<p class="row">${button('Buy what the mate advises', { ask: 'stock' }, { disabled: voyage.auto || !nextToStock(voyage, plan) })}</p>
+<ul class="goods">${rows}</ul>`;
+};
+
+const cargoTab = (voyage: Voyage): string =>
+  `<h2>Cargo</h2><p>Goods to sell further east. Whatever is left is sold when you reach Singapore. Keep some money back for the ports on the way.</p>
+<ul class="goods">${GOOD_IDS.filter((good) => GOODS[good].kind === 'cargo')
+    .map((good) => goodRow(voyage, good))
+    .join('')}</ul>`;
+
+/** What would worry a sensible mate about leaving now. */
+export const worries = (voyage: Voyage, plan: PortId): readonly string[] => {
+  const leg = findLeg(voyage.port, plan);
+  if (!leg) return [];
+  const [look, need] = [outlookOf(voyage), daysFor(milesOf(leg))];
+  const { hands } = SHIPS[voyage.ship.kind];
+  const worry = (when: boolean, text: string) => (when ? [text] : []);
+  if (voyage.crew.length === 0) return ['There is no crew'];
+  return [
+    ...worry(look.fit < hands, `She needs ${hands} fit people and has ${look.fit}`),
+    ...worry(look.foodDays < need * 1.2, `Food for ${days(look.foodDays)}, and ${days(need)} to sail`),
+    ...worry(look.waterDays < need * 1.2, `Water for ${days(look.waterDays)}, and ${days(need)} to sail`),
+    ...worry(need > look.scurvyIn && look.lemonDays < 10, 'Too few lemons to hold off scurvy'),
+    ...worry(look.load > 1, 'She is overloaded'),
+    ...worry(voyage.ship.hull < 60, 'The hull is in poor repair'),
+    ...worry(voyage.ship.sails < 60, 'The sails are in poor repair'),
+    ...worry(
+      amountOf(voyage.stores, 'timber') < 1 || amountOf(voyage.stores, 'canvas') < 1,
+      'There are not enough spares to mend her at sea',
+    ),
+    ...worry(
+      voyage.crew.some((s) => s.unpaid > 45),
+      'The crew have not been paid for a while',
+    ),
+  ];
+};
+
+const sailTab = (voyage: Voyage, plan: PortId): string => {
+  const legs = legsFrom(voyage.port)
+    .map((leg) => {
+      const length = milesOf(leg);
+      return `<li>${button(PORTS[leg.to].name, { ask: 'plan', to: leg.to }, { pressed: leg.to === plan })} <small>${miles(
+        length,
+      )}, about ${days(daysFor(length))}</small></li>`;
+    })
+    .join('');
+  const doubts = worries(voyage, plan);
+  return `<h2>Where next?</h2><ul class="legs">${legs}</ul>
+${
+  doubts.length > 0
+    ? `<h3>The mate is worried</h3><ul class="worries">${doubts.map((d) => `<li>${d}</li>`).join('')}</ul>`
+    : '<p>The mate says she is ready.</p>'
+}
+<p class="row">${order(voyage, `Set sail for ${PORTS[plan].name}`, { type: 'sail', to: plan })}</p>
+<p class="row">${button('Rest a day in port', { ask: 'rest' }, { disabled: voyage.auto })}</p>
+${sailProblem(voyage, plan)}`;
+};
+
+const sailProblem = (voyage: Voyage, to: PortId): string => {
+  const outcome = attempt(voyage, { type: 'sail', to });
+  return 'problem' in outcome ? `<p class="problem">${outcome.problem}</p>` : '';
+};
+
+const inPort = (voyage: Voyage, { tab, plan }: Desk): string => {
+  const tabs = TABS.map((name) => button(name, { ask: 'tab', to: name }, { pressed: name === tab })).join('');
+  const pages: Readonly<Record<Tab, () => string>> = {
+    Ship: () => shipTab(voyage),
+    Crew: () => crewTab(voyage),
+    Stores: () => storesTab(voyage, plan),
+    Cargo: () => cargoTab(voyage),
+    Sail: () => sailTab(voyage, plan),
+  };
+  return `<nav class="tabs" aria-label="In port">${tabs}</nav>${loadPicture(outlookOf(voyage).load)}<div class="page">${pages[tab]()}</div>`;
+};
+
+const SKIES = { calm: 'Calm: hardly any wind', fair: 'Fair', storm: 'Storm' } as const;
+
+const atSea = (voyage: Voyage): string => {
+  const { passage, canvas, ration } = voyage;
+  if (!passage) return '';
+  const look = outlookOf(voyage);
+  const weather = weatherToday(voyage);
+  const togo = look.daysToGo ?? 0;
+  const pick = (label: string, command: Command, pressed: boolean) =>
+    button(label, command, { pressed, disabled: voyage.auto });
+  const heavy = GOOD_IDS.filter((good) => GOODS[good].kind === 'cargo' && amountOf(voyage.stores, good) >= 1);
+  const sick = look.fever + look.scurvy;
+  return `<h2>${PORTS[voyage.port].name} to ${PORTS[passage.to].name}</h2>
+${meter('Passage', passage.sailed / passage.miles, `${days(togo)} or so`, 'good')}
+<p class="weather ${weather.kind}">${SKIES[weather.kind]}</p>
+<div class="choice" role="group" aria-label="Sail"><span>Sail</span>${pick('Easy', { type: 'setCanvas', canvas: 'easy' }, canvas === 'easy')}${pick(
+    'Plain',
+    { type: 'setCanvas', canvas: 'plain' },
+    canvas === 'plain',
+  )}${pick('Press', { type: 'setCanvas', canvas: 'press' }, canvas === 'press')}</div>
+<div class="choice" role="group" aria-label="Rations"><span>Rations</span>${pick('Full', { type: 'setRation', ration: 'full' }, ration === 'full')}${pick(
+    'Short',
+    { type: 'setRation', ration: 'short' },
+    ration === 'short',
+  )}${pick('Half', { type: 'setRation', ration: 'half' }, ration === 'half')}</div>
+${supplies(look, Math.max(1, togo))}
+${meter('Lemons', look.lemonDays / 40, look.lemonDays > 0 ? days(look.lemonDays) : `none, scurvy in ${days(look.scurvyIn)}`, look.lemonDays > 0 ? 'good' : look.scurvyIn > 20 ? 'poor' : 'bad')}
+${partMeter('Hull', voyage.ship.hull)}${partMeter('Sails', voyage.ship.sails)}
+<p class="row">${mendButton(voyage, 'hull')}${mendButton(voyage, 'sails')}</p>
+<p><small>Spares: ${units(amountOf(voyage.stores, 'timber'))} timber, ${units(amountOf(voyage.stores, 'canvas'))} canvas, ${units(amountOf(voyage.stores, 'medicine'))} medicine</small></p>
+${partMeter('Health', look.health)}${partMeter('Spirits', voyage.morale)}
+<p>${voyage.crew.length} aboard${sick > 0 ? `: ${look.fever} with fever, ${look.scurvy} with scurvy` : ', nobody ill'}.</p>
+${loadPicture(look.load)}
+${heavy.length > 0 ? `<p class="row">${heavy.map((good) => order(voyage, `Throw 10 ${GOODS[good].name.toLowerCase()} overboard`, { type: 'jettison', good, amount: Math.min(10, amountOf(voyage.stores, good)) })).join('')}</p>` : ''}
+<details><summary>The crew</summary>${crewList(voyage)}</details>`;
+};
+
+export const panel = (voyage: Voyage, desk: Desk): string =>
+  `${voyage.auto ? '<p class="auto">The captain is in charge. Turn off automatic to take over.</p>' : ''}${
+    voyage.passage ? atSea(voyage) : inPort(voyage, desk)
+  }`;
+
+export const logbook = (voyage: Voyage): string =>
+  `<h2>Log</h2><ol>${voyage.log
+    .slice(0, 40)
+    .map(
+      ({ day, text, why }) =>
+        `<li><time>${date(day).replace(/ \d+$/, '')}</time> ${escaped(text)}${why ? `<small>${escaped(why)}</small>` : ''}</li>`,
+    )
+    .join('')}</ol>`;
+
+const CAUSES = { scurvy: 'scurvy', fever: 'fever', hunger: 'hunger', thirst: 'thirst', overboard: 'the sea' };
+
+export const endCard = (voyage: Voyage, again: string): string => {
+  const { ended, tally } = voyage;
+  if (!ended) return '';
+  const gain = worthOf(voyage) - PURSE;
+  const deaths = Object.entries(tally.deaths) as [keyof typeof CAUSES, number][];
+  const arrived = ended.how === 'arrived';
+  const line = (when: boolean, text: string) => (when ? `<li>${text}</li>` : '');
+  return `<h2>${arrived ? 'Singapore!' : 'The voyage is over'}</h2><p>${ended.text}, ${days(voyage.day)} after fitting out began.</p><ul>
+${line(arrived, gain >= 0 ? `You are ${money(gain)} better off, counting the ship` : `You are ${money(-gain)} worse off, counting the ship`)}
+${line(arrived, `${voyage.crew.length} people came through`)}
+${deaths.map(([cause, count]) => `<li>${count} died of ${CAUSES[cause]}</li>`).join('')}
+${line(tally.deserters > 0, `${tally.deserters} deserted`)}
+${line(tally.storms > 0, `${days(tally.storms)} of storm`)}
+${line(tally.overloadedDays > 0, `${days(tally.overloadedDays)} overloaded`)}
+${line(tally.spoiled >= 1, `${Math.round(tally.spoiled)} loads of food rotted`)}</ul><p class="row">${again}</p>`;
+};

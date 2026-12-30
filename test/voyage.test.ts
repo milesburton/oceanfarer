@@ -48,12 +48,17 @@ describe('orders', () => {
     expect(problem(start, { type: 'buy', good: 'cloth', amount: -3 })).toMatch(/whole/);
   });
 
-  it('never makes money from buying and selling in the same port', () => {
+  it('takes back what was bought today, and pays less for it later', () => {
     const start = createVoyage(1);
     for (const good of GOOD_IDS) {
       const after = must(start, { type: 'buy', good, amount: 3 }, { type: 'sell', good, amount: 3 });
-      expect(after.money, good).toBeLessThan(start.money);
+      expect(after.money, good).toBe(start.money);
       expect(after.stores).toEqual([]);
+      const later = must(
+        { ...must(start, { type: 'buy', good, amount: 3 }), day: 1 },
+        { type: 'sell', good, amount: 3 },
+      );
+      expect(later.money, good).toBeLessThan(start.money);
     }
   });
 

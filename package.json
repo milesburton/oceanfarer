@@ -21,7 +21,7 @@
     "coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "check": "npm run lint && npm run typecheck && npm test",
-    "assets": "node tools/fetch-models.ts",
+    "assets": "node tools/fetch-models.ts && node tools/fetch-chart.ts",
     "prepare": "husky"
   },
   "dependencies": {

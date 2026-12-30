@@ -17,11 +17,11 @@ hold with goods, and land some cargo if she sits too low. It waits up to two wee
 
 | Captain | Reaches Singapore | Days | Profit |
 | --- | --- | --- | --- |
-| Careful | 100% | 161 | £476 |
-| Carries no lemons | 87% | 163 | £550 |
-| Overloads | 91% | 179 | £536 |
-| Little food and water | 94% | 159 | £533 |
-| No spares or repairs | 19% | 197 | -£457 |
+| Careful | 100% | 160 | £482 |
+| Carries no lemons | 86% | 162 | £558 |
+| Overloads | 90% | 179 | £544 |
+| Little food and water | 93% | 159 | £539 |
+| No spares or repairs | 19% | 197 | -£455 |
 | Careless in every way | 0% | | |
 
 Days and profit are averages over the voyages that arrived. The careful captain is meant to be this safe for now. Rocks

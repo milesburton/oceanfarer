@@ -1,4 +1,4 @@
-import { GOODS } from '../content/goods.ts';
+import { GOODS, type GoodId } from '../content/goods.ts';
 import { PORTS } from '../content/ports.ts';
 import { ROLES, SHIPS } from '../content/ships.ts';
 import { deserters, recruit, wagesOwed } from './crew.ts';
@@ -8,7 +8,7 @@ import { clamp } from './random.ts';
 import { findLeg, milesOf } from './route.ts';
 import { loadOf, MOST_LOAD, mendsBy, REFIT, refitCost, SPARE } from './ship.ts';
 import { addStores, amountOf, removeStores } from './stores.ts';
-import type { Command, Part, Voyage } from './types.ts';
+import type { Batch, Command, Part, Voyage } from './types.ts';
 
 /** The voyage after an order, or why the order cannot be carried out. */
 export type Outcome = { readonly voyage: Voyage } | { readonly problem: string };
@@ -22,6 +22,11 @@ const whole = (amount: number): boolean => Number.isInteger(amount) && amount > 
 const count = (amount: number, unit: string): string => `${amount} ${unit}${amount === 1 ? '' : 's'}`;
 /** The fewest hands that can get her out of harbour at all. */
 export const fewestHands = (voyage: Voyage): number => Math.ceil(SHIPS[voyage.ship.kind].hands / 2);
+
+const returnToday = (stores: readonly Batch[], good: GoodId, amount: number, day: number) =>
+  stores
+    .map((b) => (b.good === good && b.day === day ? { ...b, amount: b.amount - amount } : b))
+    .filter((b) => b.amount > 1e-6);
 
 const setSail = (voyage: Voyage, command: Command & { readonly type: 'sail' }): Outcome => {
   const leg = findLeg(voyage.port, command.to);
@@ -83,13 +88,20 @@ const attemptInPort = (voyage: Voyage, command: Command): Outcome | undefined =>
     case 'sell': {
       if (!whole(command.amount)) return no('Sell a whole number');
       const { name, unit } = GOODS[command.good];
+      // Nothing can come aboard twice in a day, so today's goods were bought here and can go back.
+      const today = stores.filter((b) => b.good === command.good && b.day === voyage.day);
+      const returned = Math.min(command.amount, Math.floor(amountOf(today, command.good)));
+      const rest = command.amount - returned;
       if (amountOf(stores, command.good) < command.amount) return no('You do not have that many');
       return {
         voyage: withLog(
           {
             ...voyage,
-            money: money + sellPrice(seed, port, command.good) * command.amount,
-            stores: removeStores(stores, command.good, command.amount),
+            money:
+              money +
+              returned * priceOf(seed, port, command.good) +
+              rest * sellPrice(seed, port, command.good),
+            stores: removeStores(returnToday(stores, command.good, returned, voyage.day), command.good, rest),
           },
           `Sold ${name.toLowerCase()}: ${count(command.amount, unit)}`,
           command.why,

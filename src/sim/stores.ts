@@ -6,6 +6,10 @@ type Wanted = (good: GoodId) => boolean;
 export const amountOf = (stores: readonly Batch[], good: GoodId): number =>
   stores.reduce((sum, batch) => sum + (batch.good === good ? batch.amount : 0), 0);
 
+/** Part-used barrels count as whole ones, because goods are bought whole. */
+export const wholeUnits = (stores: readonly Batch[], good: GoodId): number =>
+  Math.ceil(amountOf(stores, good) - 1e-6);
+
 export const servings = (stores: readonly Batch[], wanted: Wanted): number =>
   stores.reduce((sum, b) => sum + (wanted(b.good) ? b.amount * GOODS[b.good].serves : 0), 0);
 

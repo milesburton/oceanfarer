@@ -1,41 +1,95 @@
-/** Takes pictures of the running game for a person to look at. Usage: node tools/shots.ts <url> <folder> */
-import { chromium } from '@playwright/test';
+/** Takes pictures of the running game for a person to look at. Usage: node tools/shots.ts <url> <folder> [name] */
+import { chromium, type Page } from '@playwright/test';
 
-const [url = 'http://localhost:4630', folder = 'test-results'] = process.argv.slice(2);
-const SHOTS = [
-  { name: 'fair', weather: 15, cargo: 60, sail: 100, seconds: 9, size: [1280, 800] },
-  { name: 'storm', weather: 100, cargo: 60, sail: 35, seconds: 5, size: [1280, 800] },
-  { name: 'laden', weather: 30, cargo: 150, sail: 100, seconds: 4, size: [1280, 800] },
-  { name: 'phone', weather: 15, cargo: 60, sail: 100, seconds: 3, size: [390, 844] },
-] as const;
+const [url = 'http://localhost:4630', folder = 'test-results', only] = process.argv.slice(2);
+const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+const watch = async (page: Page, untilDay: number) => {
+  await press(page, 'Watch an automatic captain');
+  await page.waitForFunction((day) => Number(document.body.dataset.day) >= day, untilDay, {
+    timeout: 60_000,
+  });
+  await press(page, 'Pause');
+};
+type Shot = readonly [string, number, number, string, (page: Page) => Promise<void>];
+const SHOTS: readonly Shot[] = [
+  ['start', 1280, 800, '?seed=7', async () => {}],
+  ['ship-tab', 1280, 800, '?seed=7', (page) => press(page, 'I will be captain')],
+  [
+    'stores',
+    1280,
+    800,
+    '?seed=7',
+    async (page) => {
+      await press(page, 'I will be captain');
+      await press(page, 'Crew');
+      for (let i = 0; i < 16; i++) await press(page, 'Hire a sailor');
+      await press(page, 'Stores');
+      await press(page, 'Buy what the mate advises');
+    },
+  ],
+  ['chart', 1280, 800, '?seed=7&pace=40', (page) => watch(page, 60)],
+  [
+    'closer',
+    1280,
+    800,
+    '?seed=7&pace=40',
+    async (page) => {
+      await watch(page, 130);
+      await press(page, 'Closer');
+    },
+  ],
+  [
+    'quay',
+    1280,
+    800,
+    '?seed=7',
+    async (page) => {
+      await press(page, 'I will be captain');
+      await press(page, 'See the ship');
+    },
+  ],
+  [
+    'at-sea',
+    1280,
+    800,
+    '?seed=7&pace=40',
+    async (page) => {
+      await watch(page, 50);
+      await press(page, 'See the ship');
+    },
+  ],
+  [
+    'end',
+    1280,
+    800,
+    '?seed=7&pace=90',
+    async (page) => {
+      await press(page, 'Watch an automatic captain');
+      await page.waitForSelector('body[data-ended="arrived"]', { timeout: 90_000 });
+    },
+  ],
+  ['phone-port', 390, 844, '?seed=7', (page) => press(page, 'I will be captain')],
+  ['phone-sea', 390, 844, '?seed=7&pace=40', (page) => watch(page, 60)],
+];
 
 const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'],
 });
-for (const shot of SHOTS) {
-  const [width, height] = shot.size;
+for (const [name, width, height, query, act] of SHOTS) {
+  if (only && only !== name) continue;
   const page = await browser.newPage({ viewport: { width, height } });
-  page.on('console', (m) => m.type() === 'error' && console.error(shot.name, m.text()));
-  page.on('pageerror', (e) => console.error(shot.name, e.message));
-  await page.goto(url);
-  await page.waitForSelector('body[data-ready]');
-  for (const id of ['weather', 'cargo', 'sail'] as const) await page.locator(`#${id}`).fill(String(shot[id]));
-  await page.waitForTimeout(shot.seconds * 1000);
-  await page.screenshot({ path: `${folder}/${shot.name}.png` });
-  const frames = await page.evaluate(
-    () =>
-      new Promise<number>((done) => {
-        let count = 0;
-        const start = performance.now();
-        const tick = () => {
-          count += 1;
-          if (performance.now() - start < 1000) requestAnimationFrame(tick);
-          else done(count);
-        };
-        tick();
-      }),
-  );
-  console.log(shot.name, `${frames} frames a second`);
+  page.on('console', (m) => m.type() === 'error' && console.error(name, m.text()));
+  page.on('pageerror', (e) => console.error(name, e.message));
+  try {
+    await page.goto(url + query);
+    await page.waitForSelector('body[data-ready]');
+    await act(page);
+    await page.waitForTimeout(1500);
+  } catch (error) {
+    console.error(name, String(error).split('\n').slice(0, 4).join(' '));
+  }
+  await page.screenshot({ path: `${folder}/${name}.png` });
+  console.log(name);
   await page.close();
 }
 await browser.close();

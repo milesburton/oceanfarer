@@ -8,7 +8,7 @@ import { hash } from './random.ts';
 import { findLeg, legsFrom, milesHome, milesOf, placeAlong } from './route.ts';
 import { SALT } from './salts.ts';
 import { FIT, loadOf, refitCost, SPARE } from './ship.ts';
-import { amountOf, goodUntil, isFood, isWater, servings } from './stores.ts';
+import { amountOf, goodUntil, isFood, isWater, servings, wholeUnits } from './stores.ts';
 import type { Command, Voyage } from './types.ts';
 import { weatherAt } from './weather.ts';
 
@@ -60,8 +60,7 @@ const chooseLeg = (voyage: Voyage): Leg => {
   return good[Math.floor(roll * good.length)] as Leg;
 };
 
-const purchase = (voyage: Voyage, good: GoodId, wanted: number, why: string): Order => {
-  const amount = Math.ceil(wanted - 1e-6);
+const purchase = (voyage: Voyage, good: GoodId, amount: number, why: string): Order => {
   if (amount <= 0) return undefined;
   const price = priceOf(voyage.seed, voyage.port, good);
   const afford = Math.min(amount, Math.floor(voyage.money / price));
@@ -103,32 +102,53 @@ const lasting = (voyage: Voyage, days: number, wanted: (good: GoodId) => boolean
     wanted,
   );
 
-const seeToStores = (voyage: Voyage, leg: Leg, habits: Habits): Order => {
+/** Units of each store worth having aboard before a leg. */
+export const wantedStores = (
+  voyage: Voyage,
+  leg: Leg,
+  habits: Habits = CAREFUL,
+): Readonly<Partial<Record<GoodId, number>>> => {
   const days = daysFor(milesOf(leg));
   const people = voyage.crew.length;
   const meals = people * days * habits.margin + people * 5;
-  const reason = `${days} days to ${PORTS[leg.to].name}`;
-  const buy = (good: GoodId, servingsShort: number, why = reason) =>
-    purchase(voyage, good, servingsShort / GOODS[good].serves, why);
-  const meat = lasting(voyage, days, (good) => good === 'salt-meat');
-  return (
-    buy('water', meals - lasting(voyage, days, isWater)) ??
-    buy('salt-meat', meals / 2 - meat) ??
-    buy('biscuit', meals - lasting(voyage, days, isFood)) ??
-    (habits.lemons
-      ? (buy(
-          'lemons',
-          people * Math.min(days, GOODS.lemons.keeps) - lasting(voyage, days, (good) => good === 'lemons'),
-          `Lemons prevent scurvy: ${reason}`,
-        ) ??
-        purchase(
-          voyage,
-          'fresh-food',
-          (people * 8) / GOODS['fresh-food'].serves - amountOf(voyage.stores, 'fresh-food'),
-          'Fresh food while it lasts',
-        ))
-      : undefined)
-  );
+  const short = (good: GoodId, servingsWanted: number, counted: (each: GoodId) => boolean) =>
+    wholeUnits(voyage.stores, good) +
+    Math.max(0, Math.ceil((servingsWanted - lasting(voyage, days, counted)) / GOODS[good].serves - 1e-6));
+  const meat = short('salt-meat', meals / 2, (good) => good === 'salt-meat');
+  const newMeat = (meat - wholeUnits(voyage.stores, 'salt-meat')) * GOODS['salt-meat'].serves;
+  return {
+    water: short('water', meals, isWater),
+    'salt-meat': meat,
+    biscuit: short('biscuit', meals - newMeat, isFood),
+    ...(habits.lemons
+      ? {
+          lemons: short('lemons', people * Math.min(days, GOODS.lemons.keeps), (good) => good === 'lemons'),
+          'fresh-food': Math.ceil((people * 8) / GOODS['fresh-food'].serves),
+        }
+      : {}),
+    timber: habits.timber,
+    canvas: habits.canvas,
+    medicine: habits.medicine,
+  };
+};
+
+const REASONS: Readonly<Partial<Record<GoodId, string>>> = {
+  lemons: 'Lemons prevent scurvy',
+  'fresh-food': 'Fresh food while it lasts',
+  timber: 'Nothing can be bought at sea',
+  canvas: 'Nothing can be bought at sea',
+  medicine: 'Nothing can be bought at sea',
+};
+
+const stock = (voyage: Voyage, leg: Leg, habits: Habits, goods: readonly GoodId[]): Order => {
+  const wanted = wantedStores(voyage, leg, habits);
+  const passage = `${daysFor(milesOf(leg))} days to ${PORTS[leg.to].name}`;
+  for (const good of goods) {
+    const why = REASONS[good] ? `${REASONS[good]}: ${passage}` : passage;
+    const order = purchase(voyage, good, (wanted[good] ?? 0) - wholeUnits(voyage.stores, good), why);
+    if (order) return order;
+  }
+  return undefined;
 };
 
 const seeToShip = (voyage: Voyage, habits: Habits): Order => {
@@ -137,20 +157,6 @@ const seeToShip = (voyage: Voyage, habits: Habits): Order => {
     return refitCost(voyage) <= voyage.money
       ? { type: 'refit', part: worst, why: 'Cheaper to mend in port than to break at sea' }
       : raiseMoney(voyage, refitCost(voyage));
-  const spares = [
-    ['timber', habits.timber],
-    ['canvas', habits.canvas],
-    ['medicine', habits.medicine],
-  ] as const;
-  for (const [good, wanted] of spares) {
-    const order = purchase(
-      voyage,
-      good,
-      wanted - amountOf(voyage.stores, good),
-      'Nothing can be bought at sea',
-    );
-    if (order) return order;
-  }
   return undefined;
 };
 
@@ -184,8 +190,9 @@ const inPort = (voyage: Voyage, habits: Habits): Order => {
   const leg = chooseLeg(voyage);
   const chores =
     seeToCrew(voyage, habits) ??
-    seeToStores(voyage, leg, habits) ??
+    stock(voyage, leg, habits, ['water', 'salt-meat', 'biscuit', 'lemons', 'fresh-food']) ??
     seeToShip(voyage, habits) ??
+    stock(voyage, leg, habits, ['timber', 'canvas', 'medicine']) ??
     seeToCargo(voyage, habits) ??
     lighten(voyage, habits);
   if (chores) return chores;

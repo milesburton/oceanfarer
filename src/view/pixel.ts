@@ -13,6 +13,7 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
+import type { Covered } from './chart.ts';
 import { PALETTE, toRgb } from './palette.ts';
 
 /** Rows of big pixels we aim for, whatever the size of the screen. */
@@ -74,6 +75,8 @@ export interface PixelView {
   readonly scene: Scene;
   readonly canvas: HTMLCanvasElement;
   readonly resize: () => void;
+  /** Centres the picture in the part of the screen that panels leave clear. */
+  readonly clear: (covered: Covered) => void;
   readonly render: (look: Vector3, time: number, rain: number) => void;
 }
 
@@ -121,6 +124,7 @@ export const createPixelView = (canvas: HTMLCanvasElement): PixelView => {
     ),
   );
   let texel = 1;
+  let covered: Covered = { left: 0, bottom: 0, top: 0 };
 
   const resize = (): void => {
     const ratio = window.devicePixelRatio || 1;
@@ -133,11 +137,19 @@ export const createPixelView = (canvas: HTMLCanvasElement): PixelView => {
     target.setSize(columns, rows);
     uniforms.size.value.set(columns, rows);
     texel = SPAN / Math.min(columns, rows);
-    camera.left = (-columns * texel) / 2;
-    camera.right = (columns * texel) / 2;
-    camera.top = (rows * texel) / 2;
-    camera.bottom = (-rows * texel) / 2;
+    const across = Math.round((covered.left * ratio) / scale / 2) * texel;
+    const down = Math.round(((covered.bottom - covered.top) * ratio) / scale / 2) * texel;
+    camera.left = (-columns * texel) / 2 - across;
+    camera.right = (columns * texel) / 2 - across;
+    camera.top = (rows * texel) / 2 - down;
+    camera.bottom = (-rows * texel) / 2 - down;
     camera.updateProjectionMatrix();
+  };
+
+  const clear = (next: Covered): void => {
+    if (next.left === covered.left && next.bottom === covered.bottom && next.top === covered.top) return;
+    covered = next;
+    resize();
   };
 
   const render = (look: Vector3, time: number, rain: number): void => {
@@ -157,5 +169,5 @@ export const createPixelView = (canvas: HTMLCanvasElement): PixelView => {
   };
 
   resize();
-  return { scene, canvas, resize, render };
+  return { scene, canvas, resize, clear, render };
 };

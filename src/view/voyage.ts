@@ -8,6 +8,7 @@ import {
   type Object3D,
   Vector3,
 } from 'three';
+import { SHIPS, type ShipKind } from '../content/ships.ts';
 import type { Helm, Wind } from '../sim/helm.ts';
 import { loadModel } from './models.ts';
 import type { PixelView } from './pixel.ts';
@@ -22,19 +23,53 @@ export interface Conditions {
   readonly load: number;
 }
 
-/** What stands in the water: model, x, z, height, turn and size. */
+/** What stands around the ship: model, x, z, height, turn and size. */
 type Placed = readonly [string, number, number, number, number, number];
-const ISLAND: readonly Placed[] = [
-  ['patch-sand-foliage', 24, -20, 0.35, 0.4, 1.7],
-  ['palm-detailed-bend', 22, -21, 0.5, 1, 1.1],
-  ['palm-detailed-straight', 25.5, -21.5, 0.5, 2.4, 1.2],
-  ['tower-complete-small', 27, -18, 0.4, 0.8, 0.8],
-  ['crate', 22.5, -17.5, 0.5, 0.3, 1],
-  ['barrel', 23.8, -17, 0.5, 0, 1],
-  ['rocks-a', 17, -25, -0.8, 0.5, 1],
-  ['rocks-b', -13, 13, -1, 1.9, 1.1],
-  ['rocks-c', -10, 15.5, -0.6, 0.2, 1],
-];
+export type Setting = 'sea' | 'home' | 'abroad';
+
+const QUAY: readonly Placed[] = [-9.6, -7.2, -4.8, -2.4, 0, 2.4, 4.8, 7.2].map((x) => [
+  'structure-platform-dock',
+  x,
+  -4.4,
+  -0.35,
+  0,
+  1,
+]);
+const SETTINGS: Readonly<Record<Setting, readonly Placed[]>> = {
+  sea: [],
+  home: [
+    ...QUAY,
+    ['patch-grass-foliage', -4, -12, -0.4, 0, 3.4],
+    ['patch-grass-foliage', 9, -13, -0.5, 0.3, 3],
+    ['castle-wall', -8, -9.5, 0.5, Math.PI / 2, 1],
+    ['castle-wall', -5.2, -9.5, 0.5, Math.PI / 2, 1],
+    ['castle-gate', -1.6, -9.5, 0.5, Math.PI / 2, 1],
+    ['castle-wall', 2, -9.5, 0.5, Math.PI / 2, 1],
+    ['castle-wall', 4.8, -9.5, 0.5, Math.PI / 2, 1],
+    ['tower-complete-large', 8, -9.5, 0.3, 0, 1],
+    ['tower-complete-small', -11, -9.5, 0.3, 0, 1],
+    ['crate', -3.5, -4.6, 0.95, 0.3, 1],
+    ['crate', -2.4, -5, 0.95, 0.9, 1],
+    ['barrel', 1, -4.8, 0.95, 0, 1],
+    ['barrel', 1.9, -4.5, 0.95, 0, 1],
+    ['boat-row-small', -8, 4, -0.05, 0.8, 1],
+  ],
+  abroad: [
+    ...QUAY,
+    ['patch-sand-foliage', -3, -12, -0.1, 0, 2.6],
+    ['patch-sand', 9, -12, -0.15, 0.4, 2.2],
+    ['structure', -4, -9.5, 0.3, 0, 1.3],
+    ['structure', 0, -10, 0.3, 0, 1.3],
+    ['tower-complete-small', 5.5, -10, 0.2, 0, 1],
+    ['palm-detailed-bend', -8, -10, 0.2, 1, 1.2],
+    ['palm-detailed-straight', 3, -13, 0.2, 2, 1.3],
+    ['palm-detailed-bend', 10, -10, 0.1, 3, 1.2],
+    ['crate', -3.5, -4.6, 0.95, 0.3, 1],
+    ['barrel', 1, -4.8, 0.95, 0, 1],
+    ['rocks-b', 13, -4, -1, 0.4, 1],
+    ['boat-row-small', -8, 4, -0.05, 0.8, 1],
+  ],
+};
 
 const HALF_LENGTH = 4.2;
 const HALF_WIDTH = 1.9;
@@ -53,27 +88,54 @@ const brighten = (sail: Object3D): void => {
 
 export interface VoyageView {
   readonly draw: (helm: Helm, conditions: Conditions, time: number) => void;
+  readonly show: (kind: ShipKind, setting: Setting) => void;
 }
 
-export const createVoyageView = async (view: PixelView, ship: string): Promise<VoyageView> => {
-  const [hull, ...land] = await Promise.all([
-    loadModel(ship),
-    ...ISLAND.map(async ([name, x, z, y, turn, size]) => {
+interface Rig {
+  readonly hull: Object3D;
+  readonly sails: readonly Object3D[];
+  readonly flags: readonly Object3D[];
+}
+
+const loadRig = async (kind: ShipKind): Promise<readonly [ShipKind, Rig]> => {
+  const hull = await loadModel(SHIPS[kind].model);
+  const parts: Object3D[] = [];
+  hull.traverse((part) => void parts.push(part));
+  const sails = parts.filter((part) => part.name.startsWith('sail'));
+  for (const sail of sails) brighten(sail);
+  return [kind, { hull, sails, flags: parts.filter((part) => part.name.startsWith('flag')) }];
+};
+
+const loadSetting = async (setting: Setting): Promise<readonly [Setting, Group]> => {
+  const group = new Group();
+  const models = await Promise.all(
+    SETTINGS[setting].map(async ([name, x, z, y, turn, size]) => {
       const model = await loadModel(name);
       model.position.set(x, y, z);
       model.rotation.y = turn;
       model.scale.setScalar(size);
       return model;
     }),
+  );
+  for (const model of models) group.add(model);
+  return [setting, group];
+};
+
+export const createVoyageView = async (view: PixelView): Promise<VoyageView> => {
+  const [rigs, settings] = await Promise.all([
+    Promise.all((Object.keys(SHIPS) as ShipKind[]).map(loadRig)).then((all) => new Map(all)),
+    Promise.all((Object.keys(SETTINGS) as Setting[]).map(loadSetting)).then((all) => new Map(all)),
   ]);
   const body = new Group();
   body.rotation.order = 'YXZ';
-  body.add(hull);
-  const parts: Object3D[] = [];
-  hull.traverse((part) => void parts.push(part));
-  const sails = parts.filter((part) => part.name.startsWith('sail'));
-  for (const sail of sails) brighten(sail);
-  const flags = parts.filter((part) => part.name.startsWith('flag'));
+  let rig = rigs.get('ship') as Rig;
+  for (const each of rigs.values()) body.add(each.hull);
+  const show = (kind: ShipKind, setting: Setting): void => {
+    rig = rigs.get(kind) as Rig;
+    for (const [id, each] of rigs) each.hull.visible = id === kind;
+    for (const [id, group] of settings) group.visible = id === setting;
+  };
+  show('ship', 'sea');
 
   const sea = createSea();
   const sun = new DirectionalLight('#fff0d0', 2.6);
@@ -83,7 +145,7 @@ export const createVoyageView = async (view: PixelView, ship: string): Promise<V
   sun.shadow.normalBias = 0.06;
   Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 });
   const sky = new HemisphereLight('#cfe6f2', '#5a4a44', 1.5);
-  view.scene.add(body, sea.mesh, sun, sun.target, sky, ...land);
+  view.scene.add(body, sea.mesh, sun, sun.target, sky, ...settings.values());
   const [bright, dull] = [new Color('#fff0d0'), new Color('#9fb2c4')];
 
   const draw = (helm: Helm, { wind, rough, load }: Conditions, time: number): void => {
@@ -105,8 +167,8 @@ export const createVoyageView = async (view: PixelView, ship: string): Promise<V
       helm.heading,
       Math.atan2(port - starboard, HALF_WIDTH * 2) * 0.5 + leeward * wind.strength * helm.sail * 0.16,
     );
-    for (const sail of sails) sail.scale.set(1, Math.max(0.12, helm.sail), 1);
-    for (const flag of flags) flag.rotation.y = wind.towards - helm.heading + Math.sin(time * 5) * 0.15;
+    for (const sail of rig.sails) sail.scale.set(1, Math.max(0.12, helm.sail), 1);
+    for (const flag of rig.flags) flag.rotation.y = wind.towards - helm.heading + Math.sin(time * 5) * 0.15;
 
     sea.update(time, rough, helm.x, helm.z);
     sea.trace(helm.x - fx * 3.4, helm.z - fz * 3.4, Math.min(1, helm.speed / 4));
@@ -117,5 +179,5 @@ export const createVoyageView = async (view: PixelView, ship: string): Promise<V
     sun.position.copy(sun.target.position).add(sunFrom);
     view.render(new Vector3(helm.x, 2.5, helm.z), time, Math.max(0, rough - 0.45) * 1.8);
   };
-  return { draw };
+  return { draw, show };
 };

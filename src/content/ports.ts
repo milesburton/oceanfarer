@@ -54,7 +54,8 @@ export const LEGS: readonly Leg[] = [
     from: 'portsmouth',
     to: 'funchal',
     by: [
-      [48.7, -6],
+      [50.5, -0.95],
+      [48.9, -5.6],
       [43, -11],
     ],
   },
@@ -62,7 +63,8 @@ export const LEGS: readonly Leg[] = [
     from: 'portsmouth',
     to: 'praia',
     by: [
-      [48.7, -6],
+      [50.5, -0.95],
+      [48.9, -5.6],
       [43, -11],
       [28, -19],
     ],
@@ -86,6 +88,7 @@ export const LEGS: readonly Leg[] = [
       [0, -27],
       [-20, -28],
       [-35, -8],
+      [-33.9, 18.1],
     ],
   },
   { from: 'praia', to: 'freetown', by: [[9, -16]] },
@@ -96,6 +99,7 @@ export const LEGS: readonly Leg[] = [
       [0, -26],
       [-20, -28],
       [-35, -8],
+      [-33.9, 18.1],
     ],
   },
   {
@@ -105,22 +109,26 @@ export const LEGS: readonly Leg[] = [
       [-2, -20],
       [-22, -26],
       [-35, -8],
+      [-33.9, 18.1],
     ],
   },
   {
     from: 'cape-town',
     to: 'port-louis',
     by: [
-      [-36, 19],
+      [-33.95, 18.2],
+      [-35.2, 18.6],
       [-37, 45],
-      [-25, 60],
+      [-25, 58],
+      [-20.4, 57.1],
     ],
   },
   {
     from: 'cape-town',
     to: 'singapore',
     by: [
-      [-36, 19],
+      [-33.95, 18.2],
+      [-35.2, 18.6],
       [-38, 75],
       [-15, 103],
       [-6.6, 104.6],
@@ -129,7 +137,14 @@ export const LEGS: readonly Leg[] = [
       [1.2, 104.8],
     ],
   },
-  { from: 'port-louis', to: 'galle', by: [[-5, 74]] },
+  {
+    from: 'port-louis',
+    to: 'galle',
+    by: [
+      [-19.7, 57.4],
+      [-5, 74],
+    ],
+  },
   {
     from: 'port-louis',
     to: 'penang',

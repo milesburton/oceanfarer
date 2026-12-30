@@ -8,10 +8,13 @@ description: Running, testing and looking at the game.
 | `npm run dev` | Runs the game and reloads it as you edit |
 | `npm run check` | Lint, types and tests. Runs before every commit |
 | `npm run test:e2e` | Opens the built game in a browser |
-| `npm run assets` | Downloads the art pack, checks it and copies the chosen models |
-| `node tools/shots.ts <url> <folder>` | Takes pictures in fair weather, a storm, overloaded and on a phone |
+| `npm run assets` | Downloads the art pack and coastlines, checks them and keeps what is used |
+| `node tools/shots.ts <url> <folder>` | Takes pictures of every screen, on a laptop and a phone |
 | `node tools/voyages.ts 500` | Sails 500 voyages with each kind of captain and reports how they went |
+
+Add `?seed=7` to the address to replay a voyage, and `&pace=40` to run it forty times faster.
 
 - `src/content/` holds the goods, ships, trades and ports.
 - `src/sim/` holds the rules. It is pure: the same inputs always give the same voyage.
 - `src/view/` draws what the rules say and changes nothing.
+- `src/ui/` writes the panels as text from the state, so they can be tested without a browser.

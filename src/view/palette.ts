@@ -29,9 +29,9 @@ export const PALETTE: readonly string[] = [
   '#a39a94',
   // Leaves
   '#1d3b2a',
-  '#2f6239',
-  '#5a9147',
-  '#98bd5c',
+  '#2b6a45',
+  '#46a067',
+  '#8ccf8a',
   // Flags and roofs
   '#7d1f2b',
   '#b8393a',

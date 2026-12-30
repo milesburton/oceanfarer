@@ -12,7 +12,7 @@ export default defineConfig({
       locales: { root: { label: 'English', lang: 'en-GB' } },
       sidebar: [
         { label: 'Overview', slug: 'index' },
-        { label: 'Guides', items: [{ label: 'Developing', slug: 'guides/developing' }] },
+        { label: 'Guides', items: [{ label: 'Playing', slug: 'guides/playing' }, { label: 'Developing', slug: 'guides/developing' }] },
         {
           label: 'Reference',
           items: [
@@ -28,6 +28,7 @@ export default defineConfig({
           items: [
             { label: '1825, round the Cape', slug: 'decisions/setting' },
             { label: '3D drawn as pixel art', slug: 'decisions/pixel-art' },
+            { label: 'A real chart', slug: 'decisions/chart' },
             { label: 'Hazards inside the simulation', slug: 'decisions/hazards' },
             { label: 'The slave trade', slug: 'decisions/slave-trade' },
           ],
