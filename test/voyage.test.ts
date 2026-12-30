@@ -1,0 +1,274 @@
+import { describe, expect, it } from 'vitest';
+import { GOOD_IDS } from '../src/content/goods.ts';
+import type { PortId } from '../src/content/ports.ts';
+import { PORTS } from '../src/content/ports.ts';
+import { ROLES, type Role, SHIPS, type ShipKind } from '../src/content/ships.ts';
+import { CAREFUL, type Habits, orderFor } from '../src/sim/captain.ts';
+import { attempt } from '../src/sim/commands.ts';
+import { hash, pick } from '../src/sim/random.ts';
+import { deserialise, serialise } from '../src/sim/save.ts';
+import { loadOf, milesToday, wearToday } from '../src/sim/ship.ts';
+import type { Command, Voyage } from '../src/sim/types.ts';
+import { advanceDay, commandShip, createVoyage, playDay, weatherToday, worthOf } from '../src/sim/voyage.ts';
+
+const must = (voyage: Voyage, ...commands: readonly Command[]): Voyage =>
+  commands.reduce((v, command) => {
+    const outcome = attempt(v, command);
+    if ('problem' in outcome) throw new Error(outcome.problem);
+    return outcome.voyage;
+  }, voyage);
+const problem = (voyage: Voyage, command: Command): string | undefined => {
+  const outcome = attempt(voyage, command);
+  return 'problem' in outcome ? outcome.problem : undefined;
+};
+const days = (voyage: Voyage, count: number): Voyage =>
+  Array.from({ length: count }).reduce<Voyage>((v) => advanceDay(v), voyage);
+const crewOf = (voyage: Voyage, count: number): Voyage =>
+  must(voyage, ...Array.from({ length: count }, (): Command => ({ type: 'hire', role: 'sailor' })));
+const finish = (seed: number, habits: Habits = CAREFUL): Voyage => {
+  let voyage = createVoyage(seed);
+  while (!voyage.ended && voyage.day < 1000) voyage = advanceDay(commandShip(voyage, orderFor(habits)));
+  return voyage;
+};
+
+const PROVISIONED = must(
+  crewOf(createVoyage(7), 16),
+  { type: 'buy', good: 'water', amount: 20 },
+  { type: 'buy', good: 'salt-meat', amount: 10 },
+  { type: 'buy', good: 'biscuit', amount: 10 },
+);
+
+describe('orders', () => {
+  it('takes money for goods and refuses what cannot be paid for', () => {
+    const start = createVoyage(1);
+    const after = must(start, { type: 'buy', good: 'cloth', amount: 5 });
+    expect(after.money).toBeLessThan(start.money);
+    expect(problem(start, { type: 'buy', good: 'cloth', amount: 100_000 })).toMatch(/money/);
+    expect(problem(start, { type: 'buy', good: 'cloth', amount: 1.5 })).toMatch(/whole/);
+    expect(problem(start, { type: 'buy', good: 'cloth', amount: -3 })).toMatch(/whole/);
+  });
+
+  it('never makes money from buying and selling in the same port', () => {
+    const start = createVoyage(1);
+    for (const good of GOOD_IDS) {
+      const after = must(start, { type: 'buy', good, amount: 3 }, { type: 'sell', good, amount: 3 });
+      expect(after.money, good).toBeLessThan(start.money);
+      expect(after.stores).toEqual([]);
+    }
+  });
+
+  it('will not sail without enough people, off the route, or sinking', () => {
+    const start = createVoyage(1);
+    expect(problem(start, { type: 'sail', to: 'praia' })).toMatch(/people/);
+    expect(problem(PROVISIONED, { type: 'sail', to: 'singapore' })).toMatch(/no passage/);
+    const heavy = { ...PROVISIONED, stores: [{ good: 'ironware' as const, amount: 400, day: 0 }] };
+    expect(problem(heavy, { type: 'sail', to: 'praia' })).toMatch(/overloaded/);
+  });
+
+  it('cannot trade or hire at sea, or do the same repair twice in a day', () => {
+    const start = must(
+      PROVISIONED,
+      { type: 'buy', good: 'timber', amount: 3 },
+      { type: 'sail', to: 'praia' },
+    );
+    expect(problem(start, { type: 'buy', good: 'water', amount: 1 })).toMatch(/in port/);
+    expect(problem(start, { type: 'hire', role: 'cook' })).toMatch(/in port/);
+    const hurt = { ...start, ship: { ...start.ship, hull: 50 } };
+    const mended = must(hurt, { type: 'mend', part: 'hull' });
+    expect(mended.ship.hull).toBeGreaterThan(50);
+    expect(problem(mended, { type: 'mend', part: 'hull' })).toMatch(/today/);
+    expect(problem(hurt, { type: 'mend', part: 'sails' })).toBeDefined();
+  });
+
+  it('changes ship for the difference in price', () => {
+    const start = createVoyage(1);
+    const brig = must(start, { type: 'chooseShip', kind: 'brig' });
+    expect(brig.money - start.money).toBe(SHIPS.ship.price - SHIPS.brig.price);
+    expect(must(brig, { type: 'chooseShip', kind: 'ship' }).money).toBe(start.money);
+  });
+
+  it('pays a dismissed sailor what they are owed, and lightens her by throwing goods overboard', () => {
+    const owed = { ...PROVISIONED, crew: PROVISIONED.crew.map((s) => ({ ...s, unpaid: 60 })) };
+    const [first] = owed.crew;
+    const after = must(owed, { type: 'dismiss', id: first?.id ?? 0 });
+    expect(owed.money - after.money).toBe(100);
+    expect(must(owed, { type: 'payCrew' }).crew.every((s) => s.unpaid === 0)).toBe(true);
+    expect(loadOf(must(owed, { type: 'jettison', good: 'water', amount: 5 }))).toBeLessThan(loadOf(owed));
+  });
+});
+
+describe('a day at sea', () => {
+  const atSea = must(PROVISIONED, { type: 'sail', to: 'praia' });
+
+  it('uses food and water and covers some miles', () => {
+    const next = advanceDay(atSea);
+    expect(loadOf(next)).toBeLessThan(loadOf(atSea));
+    expect(next.passage?.sailed).toBeGreaterThan(0);
+  });
+
+  it('is slower and harder on an overloaded ship', () => {
+    const cargo = (amount: number): Voyage => ({
+      ...atSea,
+      stores: [...atSea.stores, { good: 'ironware', amount, day: 0 }],
+    });
+    const weather = { wind: 0.9, favour: 1, kind: 'storm' as const };
+    expect(milesToday(cargo(200), weather)).toBeLessThan(milesToday(cargo(100), weather) * 0.8);
+    expect(wearToday(cargo(200), weather).hull).toBeGreaterThan(wearToday(cargo(100), weather).hull * 1.5);
+  });
+
+  it('kills by thirst in days and by hunger in weeks', () => {
+    const without = (kind: 'water' | 'food') => ({
+      ...atSea,
+      passage: { to: 'praia' as const, miles: 1e6, sailed: 0, days: 0 },
+      stores: atSea.stores.filter((b) => (kind === 'water' ? b.good !== 'water' : b.good === 'water')),
+    });
+    const daysToEnd = (voyage: Voyage) => {
+      let [v, n] = [voyage, 0];
+      while (!v.ended && n < 200) [v, n] = [advanceDay(v), n + 1];
+      return n;
+    };
+    expect(daysToEnd(without('water'))).toBeLessThan(12);
+    expect(daysToEnd(without('food'))).toBeGreaterThan(12);
+    expect(daysToEnd(without('food'))).toBeLessThan(60);
+  });
+
+  it('brings scurvy after a month or more without fresh food, and lemons prevent it', () => {
+    const long: Voyage = {
+      ...atSea,
+      passage: { to: 'praia', miles: 1e6, sailed: 0, days: 0 },
+      ship: { ...atSea.ship, hull: 100 },
+      stores: [
+        { good: 'water', amount: 200, day: 0 },
+        { good: 'salt-meat', amount: 200, day: 0 },
+      ],
+    };
+    const lemons: Voyage = { ...long, stores: [...long.stores, { good: 'lemons', amount: 40, day: 30 }] };
+    const sick = (voyage: Voyage) => voyage.crew.filter((s) => s.reserves === 0).length;
+    expect(sick(days(long, 30))).toBe(0);
+    expect(sick(days(long, 65))).toBeGreaterThan(8);
+    expect(sick(days(lemons, 65))).toBe(0);
+  });
+
+  it('can be seen coming: the weather in the morning is the weather of the day', () => {
+    expect(weatherToday(atSea)).toEqual(weatherToday(atSea));
+    const storms = Array.from({ length: 400 }, (_, day) => weatherToday({ ...atSea, day }).kind);
+    expect(new Set(storms)).toEqual(new Set(['calm', 'fair', 'storm']));
+  });
+});
+
+describe('the automatic captain', () => {
+  it('sails 500 voyages with only orders a player could give, and every one ends', () => {
+    // commandShip throws if any order is refused or the captain goes round in circles.
+    const ends = Array.from({ length: 500 }, (_, seed) => finish(seed + 1));
+    expect(ends.every((v) => v.ended)).toBe(true);
+    expect(ends.every((v) => v.money >= 0 && v.crew.length <= SHIPS[v.ship.kind].berths)).toBe(true);
+    const arrived = ends.filter((v) => v.ended?.how === 'arrived');
+    expect(arrived.length).toBeGreaterThan(450);
+    expect(new Set(arrived.map((v) => v.tally.ports.join())).size).toBeGreaterThan(1);
+    const average = arrived.reduce((sum, v) => sum + v.day, 0) / arrived.length;
+    expect(average).toBeGreaterThan(110);
+    expect(average).toBeLessThan(190);
+    expect(worthOf(arrived[0] as Voyage)).toBeGreaterThan(0);
+  });
+
+  it('rarely arrives when careless', () => {
+    const careless: Habits = {
+      ...CAREFUL,
+      margin: 0.95,
+      lemons: false,
+      specialists: [],
+      timber: 0,
+      canvas: 0,
+      medicine: 0,
+      mendBelow: 0,
+      mindsWeather: false,
+    };
+    const arrived = Array.from({ length: 100 }, (_, i) => finish(i + 1, careless)).filter(
+      (v) => v.ended?.how === 'arrived',
+    );
+    expect(arrived.length).toBeLessThan(20);
+  });
+
+  it('gives its reasons', () => {
+    const { log } = commandShip(createVoyage(3));
+    expect(log.find((entry) => entry.text.startsWith('Bought lemons'))?.why).toMatch(/scurvy.*days to/);
+  });
+
+  it('gives up when nobody can be hired', () => {
+    const broke = finish(3);
+    const end = commandShip({ ...createVoyage(3), money: 0 });
+    expect(end.ended?.how).toBe('given-up');
+    expect(problem(broke, { type: 'giveUp' })).toMatch(/over/);
+  });
+
+  it('can take over from any player, however odd their orders', () => {
+    const roles = Object.keys(ROLES) as Role[];
+    const ports = Object.keys(PORTS) as PortId[];
+    const ships = Object.keys(SHIPS) as ShipKind[];
+    const anything = (seed: number, n: number): Command => {
+      const roll = (salt: number) => hash(seed, n, salt, 9000);
+      const good = pick(GOOD_IDS, roll(1));
+      const amount = 1 + Math.floor(roll(2) * 30);
+      const part = roll(3) < 0.5 ? 'hull' : 'sails';
+      return pick<Command>(
+        [
+          { type: 'buy', good, amount },
+          { type: 'sell', good, amount },
+          { type: 'jettison', good, amount },
+          { type: 'hire', role: pick(roles, roll(4)) },
+          { type: 'hire', role: 'sailor' },
+          { type: 'dismiss', id: Math.floor(roll(5) * 20) },
+          { type: 'payCrew' },
+          { type: 'mend', part },
+          { type: 'refit', part },
+          { type: 'chooseShip', kind: pick(ships, roll(6)) },
+          { type: 'setCanvas', canvas: pick(['easy', 'plain', 'press'] as const, roll(7)) },
+          { type: 'setRation', ration: pick(['full', 'short', 'half'] as const, roll(8)) },
+          { type: 'sail', to: pick(ports, roll(10)) },
+        ],
+        roll(11),
+      );
+    };
+    for (let seed = 1; seed <= 150; seed++) {
+      let voyage = createVoyage(seed);
+      for (let n = 0; n < 200 && !voyage.ended; n++) {
+        const outcome = attempt(voyage, anything(seed, n));
+        if ('voyage' in outcome) voyage = outcome.voyage;
+        if (n % 6 === 0) voyage = playDay(voyage);
+        expect(voyage.money).toBeGreaterThanOrEqual(0);
+        expect(voyage.stores.every((b) => b.amount > 0)).toBe(true);
+      }
+      voyage = must(voyage, { type: 'setAuto', on: true });
+      for (let n = 0; n < 1000 && !voyage.ended; n++) voyage = playDay(voyage);
+      expect(voyage.ended, `seed ${seed}`).toBeDefined();
+    }
+  });
+});
+
+describe('saves', () => {
+  it('carry on exactly where they stopped', () => {
+    let voyage = createVoyage(12, true);
+    for (let day = 0; day < 60; day++) voyage = playDay(voyage);
+    const loaded = deserialise(serialise(voyage));
+    expect(loaded).toEqual(voyage);
+    let [a, b] = [voyage, loaded as Voyage];
+    for (let day = 0; day < 40; day++) [a, b] = [playDay(a), playDay(b)];
+    expect(b).toEqual(a);
+  });
+
+  it('refuse damaged text and versions from the future', () => {
+    const good = JSON.parse(serialise(createVoyage(1)));
+    for (const text of [
+      '',
+      'null',
+      '{}',
+      '[1]',
+      JSON.stringify({ ...good, version: 99 }),
+      JSON.stringify({ ...good, version: 0 }),
+      JSON.stringify({ ...good, voyage: { ...good.voyage, port: 'atlantis' } }),
+      JSON.stringify({ ...good, voyage: { ...good.voyage, money: null } }),
+      JSON.stringify({ ...good, voyage: { ...good.voyage, stores: [{ good: 'gold', amount: 1 }] } }),
+    ])
+      expect(deserialise(text)).toBeUndefined();
+  });
+});

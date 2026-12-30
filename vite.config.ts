@@ -19,6 +19,8 @@ export default defineConfig({
   },
   build: { chunkSizeWarningLimit: 900 },
   test: {
+    // Hundreds of whole voyages are slow when measuring coverage.
+    testTimeout: 60_000,
     include: ['test/**/*.test.ts'],
     coverage: {
       include: ['src/sim/**', 'src/view/swell.ts', 'src/view/palette.ts'],

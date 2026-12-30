@@ -10,6 +10,8 @@ description: Running, testing and looking at the game.
 | `npm run test:e2e` | Opens the built game in a browser |
 | `npm run assets` | Downloads the art pack, checks it and copies the chosen models |
 | `node tools/shots.ts <url> <folder>` | Takes pictures in fair weather, a storm, overloaded and on a phone |
+| `node tools/voyages.ts 500` | Sails 500 voyages with each kind of captain and reports how they went |
 
+- `src/content/` holds the goods, ships, trades and ports.
 - `src/sim/` holds the rules. It is pure: the same inputs always give the same voyage.
 - `src/view/` draws what the rules say and changes nothing.
