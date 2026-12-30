@@ -1,0 +1,70 @@
+:root {
+  color-scheme: dark;
+  font:
+    16px / 1.4 ui-monospace,
+    "Cascadia Mono",
+    Menlo,
+    Consolas,
+    monospace;
+  color: #f6ead0;
+  background: #0d1b2e;
+}
+body {
+  margin: 0;
+  height: 100dvh;
+  overflow: hidden;
+}
+#sea {
+  position: fixed;
+  top: 0;
+  left: 0;
+  image-rendering: pixelated;
+  touch-action: none;
+}
+.panel {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  width: 15rem;
+  padding: 12px;
+  background: #0d1b2eee;
+  border: 3px solid #bd7a40;
+}
+.panel h1 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: #dca566;
+}
+.panel p {
+  margin: 4px 0 8px;
+}
+.panel label {
+  display: grid;
+  grid-template-columns: 5rem 1fr;
+  align-items: center;
+}
+.panel input {
+  min-width: 0;
+  accent-color: #dca566;
+}
+nav {
+  position: fixed;
+  right: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 8px;
+}
+nav button {
+  width: 64px;
+  height: 64px;
+  font: inherit;
+  font-size: 1.4rem;
+  color: inherit;
+  background: #0d1b2eee;
+  border: 3px solid #bd7a40;
+  touch-action: none;
+  user-select: none;
+}
+nav button:active {
+  background: #6f3a22;
+}

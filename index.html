@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Sail a merchant ship from Portsmouth to Singapore in 1825." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛵</text></svg>" />
+    <title>Spithead</title>
+  </head>
+  <body>
+    <canvas id="sea" aria-label="A sailing ship at sea. Steer with the left and right arrow keys."></canvas>
+    <main class="panel">
+      <h1 id="name">Spithead</h1>
+      <p>A first look. Steer with the arrow keys, or the buttons below.</p>
+      <label>Sail <input id="sail" type="range" min="0" max="100" value="100" /></label>
+      <label>Weather <input id="weather" type="range" min="0" max="100" value="15" /></label>
+      <label>Cargo <input id="cargo" type="range" min="0" max="150" value="60" /></label>
+      <small id="build"></small>
+    </main>
+    <nav aria-label="Steering">
+      <button id="port" type="button" aria-label="Steer to port (left)">◀</button>
+      <button id="starboard" type="button" aria-label="Steer to starboard (right)">▶</button>
+    </nav>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

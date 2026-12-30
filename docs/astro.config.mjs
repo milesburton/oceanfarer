@@ -1,0 +1,36 @@
+// @ts-check
+import starlight from '@astrojs/starlight';
+import { defineConfig } from 'astro/config';
+
+export default defineConfig({
+  site: 'https://milesburton.com',
+  base: '/spithead/docs',
+  integrations: [
+    starlight({
+      title: 'Spithead docs',
+      description: 'How the voyage works, and how to change it.',
+      locales: { root: { label: 'English', lang: 'en-GB' } },
+      sidebar: [
+        { label: 'Overview', slug: 'index' },
+        { label: 'Guides', items: [{ label: 'Developing', slug: 'guides/developing' }] },
+        {
+          label: 'Reference',
+          items: [
+            { label: 'Sailing the ship', slug: 'reference/sailing' },
+            { label: 'Credits and licences', slug: 'reference/credits' },
+            { label: 'Roadmap', slug: 'reference/roadmap' },
+          ],
+        },
+        {
+          label: 'Decisions',
+          items: [
+            { label: '1825, round the Cape', slug: 'decisions/setting' },
+            { label: '3D drawn as pixel art', slug: 'decisions/pixel-art' },
+            { label: 'Hazards inside the simulation', slug: 'decisions/hazards' },
+            { label: 'The slave trade', slug: 'decisions/slave-trade' },
+          ],
+        },
+      ],
+    }),
+  ],
+});
