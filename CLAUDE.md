@@ -12,5 +12,6 @@ Docs (Starlight) in `docs/`. The name is a working title: the page reads it from
 - People are never cargo. The slave trade is explained honestly and is never something the player can do.
 - CC0 or public domain art and data only. Record every source in `docs/.../reference/credits.md`.
 - No sound.
-- Private repository, nothing published, until Miles says it is ready. Keep homelab details out of it.
+- Public repository, live at https://milesburton.com/spithead/. Every push to `main` deploys once CI passes.
+  Keep homelab details out of it.
 - Explanations go in `docs/`; code comments stay short.

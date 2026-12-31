@@ -16,6 +16,8 @@ description: Running, testing and looking at the game.
 Add `?seed=7` to the address to replay a voyage, and `&pace=40` to run it forty times faster. `?try=storm`, `?try=rocks`
 and `?try=pirates` go straight to one hazard.
 
+Every push to `main` publishes the game and these docs to GitHub Pages, once all the checks pass.
+
 - `src/content/` holds the goods, ships, trades and ports.
 - `src/sim/` holds the rules. It is pure: the same inputs always give the same voyage.
 - `src/view/` draws what the rules say and changes nothing.

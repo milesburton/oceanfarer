@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
+  "homepage": "https://milesburton.com/spithead/",
   "repository": "github:milesburton/spithead",
   "description": "An educational seafaring trading game: Portsmouth to Singapore in 1825",
   "type": "module",
