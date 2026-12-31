@@ -13,23 +13,25 @@ spares, buy cargo, and land some if she sits too low. It waits up to two weeks i
 unless waiting should bring over 20% more, because money in hand buys the next cargo. Goods are bought only if they should
 gain at least 12%. Some money is always kept for wages and food, and less of it as Singapore gets nearer.
 
-**At sea**: shorten sail in a storm, cut rations if food or water will not last, and mend damage while it is small.
+**At sea**: shorten sail in a storm, cut rations if food or water will not last, and mend damage while it is small. In a storm, among rocks or
+with pirates it steers as [the mate](../hazards/) does.
 
 ## Checking the balance
 
-`node tools/voyages.ts 500` sails 500 voyages with each of several captains. On 2026-12-30:
+`node tools/voyages.ts 500` sails 500 voyages with each of several captains. On 2026-12-31, with hazards:
 
-| Captain | Reaches Singapore | Days | Profit |
-| --- | --- | --- | --- |
-| Careful | 100% | 157 | £337 |
-| Carries no lemons | 91% | 158 | £400 |
-| Overloads | 97% | 166 | £456 |
-| Little food and water | 95% | 155 | £380 |
-| No spares or repairs | 27% | 195 | -£631 |
-| Careless in every way | 0% | | |
+| Captain | Reaches Singapore | Days | Profit if she arrives | Average with losses |
+| --- | --- | --- | --- | --- |
+| Careful | 95% | 156 | £120 | -£47 |
+| Little food and water | 93% | 155 | £212 | -£41 |
+| Overloads | 90% | 164 | £242 | -£125 |
+| Carries no lemons | 86% | 158 | £158 | -£340 |
+| No spares or repairs | 13% | 179 | -£1,253 | -£3,212 |
+| Careless in every way | 0% | | | -£3,500 |
 
-Days and profit are averages over the voyages that arrived. The careful captain is meant to be this safe for now. Rocks
-and pirates arrive in stage 5, and the aim after that is for 70 to 80% to arrive.
+The last column counts a lost ship as losing the whole £3,500. By that measure care now beats overloading and going
+without lemons. Overloading still looks better if you count only the ships that arrive.
 
-**Known problem:** overloading pays better than care, and skipping lemons looks better because only the ships that arrive
-are counted. Hazards should make both cost more. Check this after stage 5.
+**Left for stage 7.** The first aim was for 70 to 80% of careful captains to arrive. 95% was kept for now, because losing
+one voyage in four after 45 minutes of play seemed too harsh. Even a careful automatic captain loses a little on
+average, and taking too little food and water still costs nothing. Both need another look.

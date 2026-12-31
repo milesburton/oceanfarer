@@ -24,13 +24,14 @@ const fitOut = async (page: Page) => {
 };
 
 test('a whole voyage by hand', async ({ page }) => {
-  const problems = await open(page, '?seed=7&pace=40');
+  const problems = await open(page, '?seed=11&pace=40');
   await fitOut(page);
   await press(page, 'Cargo');
   await press(page, 'Buy 10 cloth');
   await press(page, 'Buy 10 cloth');
   await press(page, 'Sail');
   await expect(page.getByText('The mate says she is ready.')).toBeVisible();
+  await press(page, 'Mate steers');
   await press(page, /^Set sail for Praia/);
   await press(page, '×3');
   for (const next of ['Cape Town', 'Singapore']) {
@@ -58,7 +59,7 @@ test('a whole voyage by hand', async ({ page }) => {
     await press(page, 'Sail');
     await press(page, new RegExp(`^Set sail for ${next}`));
   }
-  // A well-kept ship should always make it on this seed.
+  // On this seed the mate brings a well-kept ship through every hazard.
   await expect(page.getByRole('heading', { name: 'Singapore!' })).toBeVisible({ timeout: 90_000 });
   expect(problems).toEqual([]);
 });
@@ -67,6 +68,7 @@ test('the captain can take over at sea, hand back, and reach Singapore alone', a
   const problems = await open(page, '?seed=7&pace=10');
   await fitOut(page);
   await press(page, 'Sail');
+  await press(page, 'Mate steers');
   await press(page, /^Set sail for Praia/);
   await expect.poll(() => day(page)).toBeGreaterThan(2);
   await press(page, 'Automatic');
@@ -108,4 +110,46 @@ test('the screens fit a phone', async ({ page }) => {
     const wide = await page.locator('#panel').evaluate((e) => e.scrollWidth > e.clientWidth);
     expect(wide, tab).toBe(false);
   }
+});
+
+test('steering through a storm by hand', async ({ page }) => {
+  const problems = await open(page, '?seed=7&try=storm');
+  await press(page, 'Take the helm');
+  const right = page.locator('[data-hold="starboard"]');
+  await page.keyboard.down('ArrowRight');
+  await expect(right).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.up('ArrowRight');
+  await expect(right).toHaveAttribute('aria-pressed', 'false');
+  // Held under a finger or mouse, then let go somewhere else.
+  await right.hover();
+  await page.mouse.down();
+  await expect(right).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.move(900, 300);
+  await page.mouse.up();
+  await expect(right).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('.trim output')).toHaveText('50%');
+  expect(problems).toEqual([]);
+});
+
+test('a hazard ends with its cost, and the voyage goes on', async ({ page }) => {
+  const problems = await open(page, '?seed=7&try=storm&pace=20');
+  await press(page, 'Leave it to the mate');
+  await expect(page.getByRole('heading', { name: 'The danger is past' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('#card')).toContainText('Came through a great storm');
+  const before = await day(page);
+  await press(page, 'Sail on');
+  await expect.poll(() => day(page)).toBeGreaterThan(before);
+  expect(problems).toEqual([]);
+});
+
+test('pirates can be fired on, on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, '?seed=7&try=pirates');
+  await press(page, 'Take the helm');
+  await press(page, 'Fire left guns');
+  await expect(page.getByRole('button', { name: /^Loading/ })).toBeDisabled();
+  await expect(page.getByText('The shots fell wide')).toBeVisible();
+  const wide = await page.locator('#panel').evaluate((e) => e.scrollWidth > e.clientWidth);
+  expect(wide).toBe(false);
 });

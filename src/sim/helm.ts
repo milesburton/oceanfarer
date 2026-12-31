@@ -59,11 +59,19 @@ export const loadDrag = (load: number): number => 1 / (1 + 0.25 * load + 2.5 * M
 
 const towards = (from: number, to: number, most: number): number => from + clamp(to - from, -most, most);
 
-export const stepHelm = (helm: Helm, orders: Orders, wind: Wind, load: number): Helm => {
-  const rudder = towards(helm.rudder, clamp(orders.rudder, -1, 1), 1.8 * STEP);
-  const sail = towards(helm.sail, clamp(orders.sail, 0, 1), 0.4 * STEP);
+/** Shares of a full crew and of sound sails. */
+export interface Able {
+  readonly hands: number;
+  readonly canvas: number;
+}
+const ABLE: Able = { hands: 1, canvas: 1 };
+
+export const stepHelm = (helm: Helm, orders: Orders, wind: Wind, load: number, able = ABLE): Helm => {
+  const haste = (0.35 + 0.65 * able.hands) * STEP;
+  const rudder = towards(helm.rudder, clamp(orders.rudder, -1, 1), 1.8 * haste);
+  const sail = towards(helm.sail, clamp(orders.sail, 0, 1), 0.4 * haste);
   const ease = loadDrag(load);
-  const push = drive(angleOffWind(helm.heading, wind)) * (0.35 + 0.65 * wind.strength) * sail;
+  const push = drive(angleOffWind(helm.heading, wind)) * (0.35 + 0.65 * wind.strength) * sail * able.canvas;
   const speed = helm.speed + (TOP_SPEED * push * ease - helm.speed) * 0.5 * ease * STEP;
   // A rudder needs water moving past it, but always leave a little steering so nobody is stuck.
   const grip = 0.25 + 0.75 * Math.min(1, speed / 3);

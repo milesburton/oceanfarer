@@ -10,6 +10,10 @@ const watch = async (page: Page, untilDay: number) => {
   });
   await press(page, 'Pause');
 };
+const steered = async (page: Page, wait: number) => {
+  await press(page, 'Leave it to the mate');
+  await page.waitForTimeout(wait);
+};
 type Shot = readonly [string, number, number, string, (page: Page) => Promise<void>];
 const SHOTS: readonly Shot[] = [
   ['start', 1280, 800, '?seed=7', async () => {}],
@@ -68,6 +72,12 @@ const SHOTS: readonly Shot[] = [
       await page.waitForSelector('body[data-ended="arrived"]', { timeout: 90_000 });
     },
   ],
+  ...(['storm', 'rocks', 'pirates'] as const).flatMap((kind): readonly Shot[] => [
+    [`${kind}-brief`, 1280, 800, `?seed=7&try=${kind}`, async () => {}],
+    [kind, 1280, 800, `?seed=7&try=${kind}`, (page) => steered(page, 12_000)],
+    [`phone-${kind}`, 390, 844, `?seed=7&try=${kind}`, (page) => steered(page, 7_500)],
+  ]),
+  ['broadside', 1280, 800, '?seed=7&try=pirates', (page) => steered(page, 26_000)],
   ['phone-port', 390, 844, '?seed=7', (page) => press(page, 'I will be captain')],
   ['phone-sea', 390, 844, '?seed=7&pace=40', (page) => watch(page, 60)],
 ];

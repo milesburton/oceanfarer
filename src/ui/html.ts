@@ -15,7 +15,11 @@ export type Ask =
         | 'cancel-new'
         | 'auto'
         | 'start'
-        | 'stock';
+        | 'stock'
+        /** Before and after a hazard. */
+        | 'steer'
+        | 'mate'
+        | 'sail-on';
     };
 
 const ENTITIES: Readonly<Record<string, string>> = {

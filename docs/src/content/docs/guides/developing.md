@@ -11,8 +11,10 @@ description: Running, testing and looking at the game.
 | `npm run assets` | Downloads the art pack and coastlines, checks them and keeps what is used |
 | `node tools/shots.ts <url> <folder>` | Takes pictures of every screen, on a laptop and a phone |
 | `node tools/voyages.ts 500` | Sails 500 voyages with each kind of captain and reports how they went |
+| `node tools/hazards.ts 300` | Runs each hazard 300 times with different ships and reports the damage |
 
-Add `?seed=7` to the address to replay a voyage, and `&pace=40` to run it forty times faster.
+Add `?seed=7` to the address to replay a voyage, and `&pace=40` to run it forty times faster. `?try=storm`, `?try=rocks`
+and `?try=pirates` go straight to one hazard.
 
 - `src/content/` holds the goods, ships, trades and ports.
 - `src/sim/` holds the rules. It is pure: the same inputs always give the same voyage.

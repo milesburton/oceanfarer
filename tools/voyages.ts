@@ -44,11 +44,13 @@ for (const [name, habits] of Object.entries(CAPTAINS)) {
   );
   console.log(
     `${name}: ${((100 * home.length) / many).toFixed(1)}% arrive, ${mean(home.map((v) => v.day)).toFixed(0)} days, ` +
-      `profit £${((mean(home.map(worthOf)) - PURSE) / 20).toFixed(0)}, crew left ${mean(home.map((v) => v.crew.length)).toFixed(1)}`,
+      `profit £${((mean(home.map(worthOf)) - PURSE) / 20).toFixed(0)}, ` +
+      // A ship that sinks takes everything with her.
+      `with losses £${((mean(ends.map((v) => (v.ended?.how === 'arrived' ? worthOf(v) : 0))) - PURSE) / 20).toFixed(0)}, crew left ${mean(home.map((v) => v.crew.length)).toFixed(1)}`,
   );
   console.log(`   ends: ${tally(ends.map((v) => v.ended?.how ?? 'stuck')).join(', ')}`);
   console.log(
-    `   storms ${mean(ends.map((v) => v.tally.storms)).toFixed(1)}, overloaded ${mean(ends.map((v) => v.tally.overloadedDays)).toFixed(0)} days; deaths a voyage: ${tally(
+    `   storms ${mean(ends.map((v) => v.tally.storms)).toFixed(1)}, overloaded ${mean(ends.map((v) => v.tally.overloadedDays)).toFixed(0)} days; rocks ${mean(ends.map((v) => v.tally.rocks)).toFixed(1)}, pirates ${mean(ends.map((v) => v.tally.pirates)).toFixed(1)}; deaths a voyage: ${tally(
       deaths,
     )
       .map((t) => t.replace(/\d+$/, (n) => (Number(n) / many).toFixed(1)))

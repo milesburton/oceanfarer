@@ -23,6 +23,15 @@ The picture of the ship sinks as you load her. If the dashed line goes under, sh
 A day passes every six seconds at normal speed. You can change how much sail she carries, the rations, mend damage with
 your spares, and throw cargo overboard. The weather shown is today's, so there is time to shorten sail before a storm.
 
+## Danger
+
+Storms, rocks and pirates stop the voyage while you steer. Use the arrow keys, or hold **Left** and **Right**. Up and down
+set more or less sail, and the space bar fires whichever guns bear. The round picture shows your ship from above: keep a
+wave at the top or bottom, and pirates at the side when you fire.
+
+**Let the mate take the helm** hands over one hazard. **Mate steers**, under Sail in port or on the panel at sea, hands
+over all of them. [How each one works](../../reference/hazards/).
+
 ## Automatic
 
 **Automatic** hands the ship to a captain who follows the same rules as you. The log says what they did and why. Turn it

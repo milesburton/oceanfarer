@@ -13,6 +13,7 @@ import { amountOf, wholeUnits } from '../sim/stores.ts';
 import type { Command, Part, Voyage } from '../sim/types.ts';
 import { PURSE, weatherToday, worthOf } from '../sim/voyage.ts';
 import { date, days, miles, money, units } from './format.ts';
+import { helmPanel } from './helm.ts';
 import { button, escaped, type Mood, meter } from './html.ts';
 
 export const TABS = ['Ashore', 'Ship', 'Crew', 'Stores', 'Cargo', 'Sail'] as const;
@@ -63,9 +64,9 @@ const shipTab = (voyage: Voyage): string => {
   const { ship, port } = voyage;
   const market = (Object.keys(SHIPS) as ShipKind[])
     .map((kind) => {
-      const { name, price, holds, hands, berths } = SHIPS[kind];
+      const { name, price, holds, hands, berths, guns } = SHIPS[kind];
       const mine = kind === ship.kind;
-      return `<li class="pair"><div><strong>${name}</strong> ${money(price)}<br><small>Carries ${holds} tonnes. Needs ${hands} people, sleeps ${berths}.</small></div>${
+      return `<li class="pair"><div><strong>${name}</strong> ${money(price)}<br><small>Carries ${holds} tonnes. Needs ${hands} people, sleeps ${berths}. ${guns} guns a side.</small></div>${
         mine ? '<em>Yours</em>' : order(voyage, 'Buy her', { type: 'chooseShip', kind }, `Buy the ${name}`)
       }</li>`;
     })
@@ -247,6 +248,17 @@ export const worries = (voyage: Voyage, plan: PortId): readonly string[] => {
   ];
 };
 
+/** Who has the helm when a storm, rocks or pirates come. */
+const whoSteers = (voyage: Voyage): string => {
+  const pick = (label: string, on: boolean) =>
+    button(
+      label,
+      { type: 'setMateSteers', on },
+      { pressed: voyage.mateSteers === on, disabled: voyage.auto },
+    );
+  return `<div class="choice" role="group" aria-label="In danger"><span>Danger</span>${pick('I steer', false)}${pick('Mate steers', true)}</div>`;
+};
+
 const sailTab = (voyage: Voyage, plan: PortId): string => {
   const legs = legsFrom(voyage.port)
     .map((leg) => {
@@ -263,6 +275,7 @@ ${
     ? `<h3>The mate is worried</h3><ul class="worries">${doubts.map((d) => `<li>${d}</li>`).join('')}</ul>`
     : '<p>The mate says she is ready.</p>'
 }
+${whoSteers(voyage)}
 <p class="row">${order(voyage, `Set sail for ${PORTS[plan].name}`, { type: 'sail', to: plan })}</p>
 <p class="row">${button('Rest a day in port', { ask: 'rest' }, { disabled: voyage.auto })}</p>
 ${sailProblem(voyage, plan)}`;
@@ -311,6 +324,7 @@ ${meter('Passage', passage.sailed / passage.miles, `${days(togo)} or so`, 'good'
     { type: 'setRation', ration: 'short' },
     ration === 'short',
   )}${pick('Half', { type: 'setRation', ration: 'half' }, ration === 'half')}</div>
+${whoSteers(voyage)}
 ${supplies(look, Math.max(1, togo))}
 ${meter('Lemons', look.lemonDays / 40, look.lemonDays > 0 ? days(look.lemonDays) : `none, scurvy in ${days(look.scurvyIn)}`, look.lemonDays > 0 ? 'good' : look.scurvyIn > 20 ? 'poor' : 'bad')}
 ${partMeter('Hull', voyage.ship.hull)}${partMeter('Sails', voyage.ship.sails)}
@@ -325,7 +339,7 @@ ${heavy.length > 0 ? `<p class="row">${heavy.map((good) => order(voyage, `Throw 
 
 export const panel = (voyage: Voyage, desk: Desk): string =>
   `${voyage.auto ? '<p class="auto">The captain is in charge. Turn off automatic to take over.</p>' : ''}${
-    voyage.passage ? atSea(voyage) : inPort(voyage, desk)
+    voyage.hazard ? helmPanel(voyage) : voyage.passage ? atSea(voyage) : inPort(voyage, desk)
   }`;
 
 export const logbook = (voyage: Voyage): string =>
@@ -337,7 +351,16 @@ export const logbook = (voyage: Voyage): string =>
     )
     .join('')}</ol>`;
 
-const CAUSES = { scurvy: 'scurvy', fever: 'fever', hunger: 'hunger', thirst: 'thirst', overboard: 'the sea' };
+const CAUSES = {
+  scurvy: 'scurvy',
+  fever: 'fever',
+  hunger: 'hunger',
+  thirst: 'thirst',
+  overboard: 'the sea',
+  pirates: 'pirates',
+};
+
+const times = (count: number): string => (count === 1 ? 'once' : count === 2 ? 'twice' : `${count} times`);
 
 export const endCard = (voyage: Voyage, again: string): string => {
   const { ended, tally } = voyage;
@@ -352,6 +375,8 @@ ${line(arrived, `${voyage.crew.length} people came through`)}
 ${deaths.map(([cause, count]) => `<li>${count} died of ${CAUSES[cause]}</li>`).join('')}
 ${line(tally.deserters > 0, `${tally.deserters} deserted`)}
 ${line(tally.storms > 0, `${days(tally.storms)} of storm`)}
+${line(tally.rocks > 0, `Rocks met ${times(tally.rocks)}`)}
+${line(tally.pirates > 0, `Pirates met ${times(tally.pirates)}`)}
 ${line(tally.overloadedDays > 0, `${days(tally.overloadedDays)} overloaded`)}
 ${line(tally.spoiled >= 1, `${Math.round(tally.spoiled)} loads of food rotted`)}</ul>${arrived ? notes('singapore') : ''}<p class="row">${again}</p>`;
 };

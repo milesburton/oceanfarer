@@ -10,8 +10,11 @@ import {
 } from 'three';
 import { SHIPS, type ShipKind } from '../content/ships.ts';
 import type { Helm, Wind } from '../sim/helm.ts';
+import { clamp } from '../sim/random.ts';
+import type { Hazard } from '../sim/scene.ts';
+import { createDanger, ridgeOf } from './danger.ts';
 import { loadModel } from './models.ts';
-import type { PixelView } from './pixel.ts';
+import { type PixelView, SPAN } from './pixel.ts';
 import { createSea } from './sea.ts';
 import { swell } from './swell.ts';
 
@@ -21,7 +24,11 @@ export interface Conditions {
   readonly rough: number;
   /** Share of a safe load: over 1 is overloaded. */
   readonly load: number;
+  readonly hazard?: Hazard | undefined;
 }
+
+/** A hazard needs more room to see what is coming. */
+const WIDE = 58;
 
 /** What stands around the ship: model, x, z, height, turn and size. */
 type Placed = readonly [string, number, number, number, number, number];
@@ -122,7 +129,8 @@ const loadSetting = async (setting: Setting): Promise<readonly [Setting, Group]>
 };
 
 export const createVoyageView = async (view: PixelView): Promise<VoyageView> => {
-  const [rigs, settings] = await Promise.all([
+  const [danger, rigs, settings] = await Promise.all([
+    createDanger(),
     Promise.all((Object.keys(SHIPS) as ShipKind[]).map(loadRig)).then((all) => new Map(all)),
     Promise.all((Object.keys(SETTINGS) as Setting[]).map(loadSetting)).then((all) => new Map(all)),
   ]);
@@ -145,15 +153,20 @@ export const createVoyageView = async (view: PixelView): Promise<VoyageView> => 
   sun.shadow.normalBias = 0.06;
   Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 });
   const sky = new HemisphereLight('#cfe6f2', '#5a4a44', 1.5);
-  view.scene.add(body, sea.mesh, sun, sun.target, sky, ...settings.values());
+  view.scene.add(danger.group, body, sea.mesh, sun, sun.target, sky, ...settings.values());
   const [bright, dull] = [new Color('#fff0d0'), new Color('#9fb2c4')];
 
-  const draw = (helm: Helm, { wind, rough, load }: Conditions, time: number): void => {
+  let last: Pick<Helm, 'x' | 'z'> = { x: 0, z: 0 };
+
+  const draw = (helm: Helm, { wind, rough, load, hazard }: Conditions, time: number): void => {
     const [fx, fz] = [Math.sin(helm.heading), Math.cos(helm.heading)];
     // Starboard is to the right of the bow, which is (-cos, sin) here.
     const [rx, rz] = [-fz, fx];
+    const ridge = ridgeOf(hazard);
+    if (Math.hypot(helm.x - last.x, helm.z - last.z) > 8) sea.calm();
+    last = helm;
     const at = (along: number, across: number) =>
-      swell(helm.x + fx * along + rx * across, helm.z + fz * along + rz * across, time, rough);
+      swell(helm.x + fx * along + rx * across, helm.z + fz * along + rz * across, time, rough, ridge);
     const [bow, stern, port, starboard] = [
       at(HALF_LENGTH, 0),
       at(-HALF_LENGTH, 0),
@@ -170,14 +183,23 @@ export const createVoyageView = async (view: PixelView): Promise<VoyageView> => 
     for (const sail of rig.sails) sail.scale.set(1, Math.max(0.12, helm.sail), 1);
     for (const flag of rig.flags) flag.rotation.y = wind.towards - helm.heading + Math.sin(time * 5) * 0.15;
 
-    sea.update(time, rough, helm.x, helm.z);
+    sea.update(time, rough, helm.x, helm.z, ridge);
+    danger.draw(hazard, time, rough);
+    view.span(hazard ? WIDE : SPAN);
     sea.trace(helm.x - fx * 3.4, helm.z - fz * 3.4, Math.min(1, helm.speed / 4));
     sun.intensity = 2.6 - 1.5 * rough;
     sun.color.lerpColors(bright, dull, rough);
     sky.intensity = 1.5 - 0.6 * rough;
     sun.target.position.set(helm.x, 0, helm.z);
     sun.position.copy(sun.target.position).add(sunFrom);
-    view.render(new Vector3(helm.x, 2.5, helm.z), time, Math.max(0, rough - 0.45) * 1.8);
+    // Among rocks the way ahead matters most, and with pirates the space between the ships.
+    const [ax, az] =
+      hazard?.kind === 'rocks'
+        ? [0, -14]
+        : hazard?.kind === 'pirates'
+          ? [clamp((hazard.foe.x - helm.x) * 0.4, -10, 10), clamp((hazard.foe.z - helm.z) * 0.4, -10, 10)]
+          : [0, 0];
+    view.render(new Vector3(helm.x + ax, 2.5, helm.z + az), time, Math.max(0, rough - 0.45) * 1.8);
   };
   return { draw, show };
 };

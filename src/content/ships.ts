@@ -11,6 +11,8 @@ export interface ShipClass {
   readonly berths: number;
   /** Nautical miles in a very good day, lightly laden. */
   readonly pace: number;
+  /** Guns on each side. Invented, like the prices. */
+  readonly guns: number;
 }
 
 export const SHIPS: Readonly<Record<ShipKind, ShipClass>> = {
@@ -22,6 +24,7 @@ export const SHIPS: Readonly<Record<ShipKind, ShipClass>> = {
     hands: 10,
     berths: 16,
     pace: 170,
+    guns: 4,
   },
   ship: {
     name: 'Merchant ship',
@@ -31,6 +34,7 @@ export const SHIPS: Readonly<Record<ShipKind, ShipClass>> = {
     hands: 16,
     berths: 26,
     pace: 160,
+    guns: 6,
   },
   indiaman: {
     name: 'Large merchantman',
@@ -40,6 +44,7 @@ export const SHIPS: Readonly<Record<ShipKind, ShipClass>> = {
     hands: 26,
     berths: 40,
     pace: 150,
+    guns: 10,
   },
 };
 

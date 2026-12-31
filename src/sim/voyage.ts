@@ -4,15 +4,17 @@ import { SHIPS } from '../content/ships.ts';
 import { nextOrder } from './captain.ts';
 import { attempt } from './commands.ts';
 import { type Conditions, liveADay, moraleTarget, RATIONS, wagesOwed } from './crew.ts';
+import { leaveToMate, meet } from './hazard.ts';
 import { withLog } from './log.ts';
 import { saleValue } from './market.ts';
 import { clamp, hash } from './random.ts';
-import { findLeg, placeAlong } from './route.ts';
 import { SALT } from './salts.ts';
 import { has, loadOf, milesToday, wearToday, worn } from './ship.ts';
 import { amountOf, goodUntil, isFood, isWater, serve, spoil } from './stores.ts';
 import type { Cause, Voyage } from './types.ts';
-import { type Weather, weatherAt } from './weather.ts';
+import { weatherToday } from './where.ts';
+
+export { placeOf, weatherToday } from './where.ts';
 
 /** £3,500 in shillings, before buying the ship. */
 export const PURSE = 70_000;
@@ -23,6 +25,8 @@ export const createVoyage = (seed: number, auto = false): Voyage => ({
   auto,
   port: 'portsmouth',
   inPortSince: 0,
+  faced: -1,
+  mateSteers: false,
   money: PURSE - SHIPS.ship.price,
   ship: { kind: 'ship', hull: 100, sails: 100 },
   stores: [],
@@ -40,18 +44,13 @@ export const createVoyage = (seed: number, auto = false): Voyage => ({
     jettisoned: 0,
     storms: 0,
     calms: 0,
+    rocks: 0,
+    pirates: 0,
     overloadedDays: 0,
     deserters: 0,
     ports: ['portsmouth'],
   },
 });
-
-export const placeOf = (voyage: Voyage): readonly [number, number] => {
-  const leg = voyage.passage && findLeg(voyage.port, voyage.passage.to);
-  return leg && voyage.passage ? placeAlong(leg, voyage.passage.sailed) : PORTS[voyage.port].at;
-};
-
-export const weatherToday = (voyage: Voyage): Weather => weatherAt(voyage.seed, voyage.day, placeOf(voyage));
 
 const DEATHS: Readonly<Record<Cause, string>> = {
   scurvy: 'died of scurvy',
@@ -59,6 +58,7 @@ const DEATHS: Readonly<Record<Cause, string>> = {
   hunger: 'starved',
   thirst: 'died of thirst',
   overboard: 'was lost overboard',
+  pirates: 'was killed by pirates',
 };
 
 const buried = (voyage: Voyage, name: string, cause: Cause): Voyage =>
@@ -181,9 +181,11 @@ const sailOn = (voyage: Voyage): Voyage => {
   if (!passage) return voyage;
   const weather = weatherToday(voyage);
   const storm = weather.kind === 'storm';
+  const steered = voyage.faced === voyage.day;
   const moved: Voyage = {
     ...voyage,
-    ship: worn(voyage, wearToday(voyage, weather)),
+    // The damage of a storm that was steered through is already done.
+    ship: worn(voyage, wearToday(voyage, steered ? { ...weather, kind: 'fair' } : weather)),
     passage: { ...passage, sailed: passage.sailed + milesToday(voyage, weather), days: passage.days + 1 },
     tally: {
       ...voyage.tally,
@@ -192,7 +194,7 @@ const sailOn = (voyage: Voyage): Voyage => {
       overloadedDays: voyage.tally.overloadedDays + (loadOf(voyage) > 1 ? 1 : 0),
     },
   };
-  return storm ? stormCosts(moved) : moved;
+  return storm && !steered ? stormCosts(moved) : moved;
 };
 
 const lost = (voyage: Voyage): Voyage => {
@@ -212,8 +214,9 @@ const lost = (voyage: Voyage): Voyage => {
 export const worthOf = ({ money, ship }: Voyage): number =>
   money + Math.round((SHIPS[ship.kind].price * (ship.hull * 0.7 + ship.sails * 0.3)) / 100);
 
-/** One day, at sea or resting in port. */
-export const advanceDay = (voyage: Voyage): Voyage => {
+/** One day, at sea or resting in port. Any hazard not steered through already is left to the mate. */
+export const advanceDay = (morning: Voyage): Voyage => {
+  const voyage = leaveToMate(meet(morning));
   if (voyage.ended) return voyage;
   const dawn = { ...voyage, mended: [], morale: clamp(voyage.morale, 0, 100) };
   const dusk = lost(rot(liveAboard(sailOn(dawn))));

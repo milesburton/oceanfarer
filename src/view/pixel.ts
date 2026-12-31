@@ -19,7 +19,7 @@ import { PALETTE, toRgb } from './palette.ts';
 /** Rows of big pixels we aim for, whatever the size of the screen. */
 const ROWS = 300;
 /** World units from the top of the picture to the bottom. */
-const SPAN = 34;
+export const SPAN = 34;
 const FAR = 200;
 
 const POST = `
@@ -77,6 +77,8 @@ export interface PixelView {
   readonly resize: () => void;
   /** Centres the picture in the part of the screen that panels leave clear. */
   readonly clear: (covered: Covered) => void;
+  /** Shows more or less of the sea: world units from top to bottom. */
+  readonly span: (units: number) => void;
   readonly render: (look: Vector3, time: number, rain: number) => void;
 }
 
@@ -110,20 +112,21 @@ export const createPixelView = (canvas: HTMLCanvasElement): PixelView => {
     rain: { value: 0 },
   };
   const post = new Scene();
-  post.add(
-    new Mesh(
-      new PlaneGeometry(2, 2),
-      new ShaderMaterial({
-        uniforms,
-        vertexShader:
-          'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-        fragmentShader: POST,
-        depthTest: false,
-        depthWrite: false,
-      }),
-    ),
+  const sheet = new Mesh(
+    new PlaneGeometry(2, 2),
+    new ShaderMaterial({
+      uniforms,
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: POST,
+      depthTest: false,
+      depthWrite: false,
+    }),
   );
+  // The camera wanders off with the ship, and three.js would then skip the sheet and leave the page black.
+  sheet.frustumCulled = false;
+  post.add(sheet);
   let texel = 1;
+  let shown = SPAN;
   let covered: Covered = { left: 0, bottom: 0, top: 0 };
 
   const resize = (): void => {
@@ -136,7 +139,7 @@ export const createPixelView = (canvas: HTMLCanvasElement): PixelView => {
     canvas.style.height = `${(rows * scale) / ratio}px`;
     target.setSize(columns, rows);
     uniforms.size.value.set(columns, rows);
-    texel = SPAN / Math.min(columns, rows);
+    texel = shown / Math.min(columns, rows);
     const across = Math.round((covered.left * ratio) / scale / 2) * texel;
     const down = Math.round(((covered.bottom - covered.top) * ratio) / scale / 2) * texel;
     camera.left = (-columns * texel) / 2 - across;
@@ -149,6 +152,12 @@ export const createPixelView = (canvas: HTMLCanvasElement): PixelView => {
   const clear = (next: Covered): void => {
     if (next.left === covered.left && next.bottom === covered.bottom && next.top === covered.top) return;
     covered = next;
+    resize();
+  };
+
+  const span = (units: number): void => {
+    if (units === shown) return;
+    shown = units;
     resize();
   };
 
@@ -169,5 +178,5 @@ export const createPixelView = (canvas: HTMLCanvasElement): PixelView => {
   };
 
   resize();
-  return { scene, canvas, resize, clear, render };
+  return { scene, canvas, resize, clear, span, render };
 };

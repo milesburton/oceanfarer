@@ -4,13 +4,17 @@ import type { PortId } from './content/ports.ts';
 import { PORTS } from './content/ports.ts';
 import { nextOrder } from './sim/captain.ts';
 import { attempt } from './sim/commands.ts';
+import { confront, meet, steerOn } from './sim/hazard.ts';
 import { HELM_RATE, type Helm, stepHelm } from './sim/helm.ts';
+import { bears } from './sim/pirates.ts';
 import { legsFrom } from './sim/route.ts';
+import type { HazardKind } from './sim/scene.ts';
 import { loadOf } from './sim/ship.ts';
 import type { Command, Voyage } from './sim/types.ts';
-import { advanceDay, createVoyage, placeOf, weatherToday } from './sim/voyage.ts';
+import { advanceDay, commandShip, createVoyage, placeOf, weatherToday } from './sim/voyage.ts';
 import { createSaves } from './storage.ts';
 import { date, money } from './ui/format.ts';
+import { aftermath, briefing, SAIL_MORE } from './ui/helm.ts';
 import { type Ask, button, show } from './ui/html.ts';
 import { type Desk, endCard, logbook, nextToStock, panel, type Tab } from './ui/panels.ts';
 import { type Covered, createChart } from './view/chart.ts';
@@ -50,13 +54,29 @@ element('build').textContent = `${__BUILD_DATE__.slice(0, 10)} · ${__BUILD_COMM
 
 const firstPort = (from: PortId): PortId => legsFrom(from)[0]?.to ?? 'singapore';
 
-const saved = query.has('seed') ? undefined : saves.load();
+/** `?try=storm`, `rocks` or `pirates` goes straight to one hazard, in a ship the captain fitted out. */
+const rehearsal = (): Voyage | undefined => {
+  const kind = query.get('try');
+  if (kind !== 'storm' && kind !== 'rocks' && kind !== 'pirates') return undefined;
+  let now = createVoyage(newSeed());
+  while (!now.passage || now.passage.days < 5) now = advanceDay(commandShip(now));
+  return confront(now, kind satisfies HazardKind);
+};
+const saved = query.has('try') ? rehearsal() : query.has('seed') ? undefined : saves.load();
 let voyage: Voyage = saved ?? createVoyage(newSeed());
 let desk: Desk = { tab: 'Ship', plan: firstPort(voyage.port) };
 let speed = 1;
 let scenery: 'chart' | 'ship' = 'chart';
 let close = false;
-let asking: 'start' | 'new' | undefined = saved ? undefined : 'start';
+/** What the player is being asked. The voyage waits for the answer. */
+let asking: 'start' | 'new' | 'brief' | 'after' | undefined = saved
+  ? saved.hazard && !saved.auto && !saved.hazard.mate
+    ? 'brief'
+    : undefined
+  : 'start';
+/** Entries in the log when the last hazard began, to tell its story afterwards. */
+let logged = voyage.log[0];
+let [owedSteps, unshown, unsaved] = [0, 0, 0];
 /** Seconds towards the next day, and the ship's place at the last one. */
 let clock = 0;
 let before = placeOf(voyage);
@@ -80,6 +100,44 @@ const begin = (auto: boolean): void => {
   [clock, before, asking, stale] = [0, placeOf(voyage), undefined, true];
   if (speed === 0) speed = 1;
   saves.save(voyage);
+};
+
+/** Moves a hazard on. It changes many times a second, so it is shown and saved less often. */
+const steer = (seconds: number): void => {
+  // By hand it always runs at the speed people can steer.
+  const byHand = !voyage.auto && !voyage.hazard?.mate;
+  owedSteps += seconds * pace * HELM_RATE * (byHand ? 1 : speed);
+  const steps = Math.floor(owedSteps);
+  if (steps === 0) return;
+  owedSteps -= steps;
+  const next = steerOn(voyage, steps);
+  if (!next.hazard) {
+    helm = { ...MOORED, speed: 3, sail: 0.8 };
+    update(next);
+    if (!voyage.auto && !voyage.mateSteers && !voyage.ended) asking = 'after';
+    return;
+  }
+  voyage = next;
+  unshown += seconds;
+  unsaved += seconds;
+  if (unshown > 0.12) [unshown, stale] = [0, true];
+  if (unsaved > 1) {
+    unsaved = 0;
+    saves.save(voyage);
+  }
+};
+
+/** Lets the day begin, unless something is in the way. */
+const newDay = (): boolean => {
+  const met = meet(voyage);
+  if (!met.hazard) {
+    update(advanceDay(voyage));
+    return true;
+  }
+  [logged, owedSteps] = [voyage.log[0], 0];
+  update(met);
+  if (!voyage.auto && !met.hazard.mate) asking = 'brief';
+  return false;
 };
 
 const command = (order: Command): void => {
@@ -112,7 +170,10 @@ const ANSWERS: Readonly<Record<Ask['ask'], (ask: Ask) => void>> = {
       command(order);
     }
   },
-  auto: () => command({ type: 'setAuto', on: !voyage.auto }),
+  auto: () => {
+    command({ type: 'setAuto', on: !voyage.auto });
+    if (voyage.auto && (asking === 'brief' || asking === 'after')) asking = undefined;
+  },
   new: () => {
     asking = 'new';
   },
@@ -121,6 +182,16 @@ const ANSWERS: Readonly<Record<Ask['ask'], (ask: Ask) => void>> = {
   },
   'confirm-new': () => begin(false),
   start: () => begin(true),
+  steer: () => {
+    asking = undefined;
+  },
+  mate: () => {
+    asking = undefined;
+    command({ type: 'handOver', on: true });
+  },
+  'sail-on': () => {
+    asking = undefined;
+  },
 };
 
 document.addEventListener('click', (event) => {
@@ -128,8 +199,64 @@ document.addEventListener('click', (event) => {
   if (!target?.dataset.does) return;
   const does = JSON.parse(target.dataset.does) as Command | Ask;
   if ('ask' in does) ANSWERS[does.ask](does);
-  else command(does);
+  else {
+    command(does);
+    // Handing over is an answer to the briefing too.
+    if (does.type === 'handOver' && asking === 'brief') asking = undefined;
+  }
   stale = true;
+});
+
+/** The way the wheel is being held, by key or finger. */
+const holding = new Set<'port' | 'starboard'>();
+const turnWheel = (side: 'port' | 'starboard', on: boolean): void => {
+  if (on) holding.add(side);
+  else holding.delete(side);
+  if (!voyage.hazard) return;
+  const rudder = (holding.has('starboard') ? 1 : 0) - (holding.has('port') ? 1 : 0);
+  if (!voyage.auto && !voyage.hazard.mate)
+    command({ type: 'steer', rudder, sail: voyage.hazard.orders.sail });
+};
+document.addEventListener('pointerdown', (event) => {
+  const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-hold]') : null;
+  if (target) turnWheel(target.dataset.hold as 'port' | 'starboard', true);
+});
+const letGo = (): void => {
+  for (const side of [...holding]) turnWheel(side, false);
+};
+for (const end of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(end, letGo);
+
+const KEYS: Readonly<Record<string, 'port' | 'starboard'>> = {
+  ArrowLeft: 'port',
+  a: 'port',
+  ArrowRight: 'starboard',
+  d: 'starboard',
+};
+const TRIM: Readonly<Record<string, number>> = {
+  ArrowUp: SAIL_MORE,
+  w: SAIL_MORE,
+  ArrowDown: -SAIL_MORE,
+  s: -SAIL_MORE,
+};
+window.addEventListener('keydown', (event) => {
+  const { hazard } = voyage;
+  if (!hazard || asking || voyage.auto || hazard.mate || event.ctrlKey || event.metaKey) return;
+  const [side, trim] = [KEYS[event.key], TRIM[event.key]];
+  if (side && !event.repeat) turnWheel(side, true);
+  if (trim) {
+    const sail = Math.min(1, Math.max(0.05, hazard.orders.sail + trim));
+    command({ type: 'steer', rudder: hazard.orders.rudder, sail });
+  }
+  if (event.key === ' ' && !event.repeat && hazard.kind === 'pirates') {
+    const at = bears(hazard);
+    if (at) command({ type: 'fire', side: at });
+  }
+  // Otherwise the page scrolls, or space presses whichever button was last used.
+  if (side || trim || event.key === ' ') event.preventDefault();
+});
+window.addEventListener('keyup', (event) => {
+  const side = KEYS[event.key];
+  if (side) turnWheel(side, false);
 });
 
 const barHtml = (): string => {
@@ -137,11 +264,11 @@ const barHtml = (): string => {
   const speeds = SPEEDS.map((each) =>
     button(each === 0 ? 'Pause' : `×${each}`, { ask: 'speed', to: each }, { pressed: speed === each }),
   ).join('');
+  const views = `${button(scenery === 'chart' ? 'See the ship' : 'See the chart', { ask: 'view' })}${
+    scenery === 'chart' ? button(close ? 'Whole chart' : 'Closer', { ask: 'zoom' }) : ''
+  }`;
   return `<h1>${APP_NAME}</h1><p><strong>${date(voyage.day)}</strong> · ${where} · <strong>${money(voyage.money)}</strong></p>
-<div class="controls">${speeds}${button('Automatic', { ask: 'auto' }, { pressed: voyage.auto })}${button(
-    scenery === 'chart' ? 'See the ship' : 'See the chart',
-    { ask: 'view' },
-  )}${scenery === 'chart' ? button(close ? 'Whole chart' : 'Closer', { ask: 'zoom' }) : ''}${button('New voyage', { ask: 'new' })}</div>`;
+<div class="controls">${speeds}${button('Automatic', { ask: 'auto' }, { pressed: voyage.auto })}${voyage.hazard ? '' : views}${button('New voyage', { ask: 'new' })}</div>`;
 };
 
 const cardHtml = (): string => {
@@ -151,6 +278,11 @@ const cardHtml = (): string => {
 <p class="row">${button('I will be captain', { ask: 'confirm-new' })}${button('Watch an automatic captain', { ask: 'start' })}</p><p><small>You can swap at any time.</small></p>`;
   if (asking === 'new')
     return `<h2>Start again?</h2><p>This voyage will be lost.</p><p class="row">${button('Start a new voyage', { ask: 'confirm-new' })}${button('Keep sailing', { ask: 'cancel-new' })}</p>`;
+  if (asking === 'brief' && voyage.hazard) return briefing(voyage.hazard.kind);
+  if (asking === 'after') {
+    const since = logged ? voyage.log.indexOf(logged) : -1;
+    return aftermath(voyage, since < 0 ? 1 : since);
+  }
   return endCard(
     voyage,
     `${button('Sail again', { ask: 'confirm-new' })}${button('Watch an automatic captain', { ask: 'start' })}`,
@@ -165,7 +297,9 @@ const refresh = (): void => {
   const html = cardHtml();
   card.hidden = !html;
   show(card, html);
-  document.body.dataset.scene = scenery;
+  document.body.dataset.scene = voyage.hazard ? 'ship' : scenery;
+  if (voyage.hazard) document.body.dataset.danger = voyage.hazard.kind;
+  else delete document.body.dataset.danger;
   document.body.dataset.day = String(voyage.day);
   document.body.dataset.ended = voyage.ended?.how ?? '';
   if (voyage.port) setting();
@@ -181,6 +315,10 @@ window.addEventListener('resize', view.resize);
 /** Moves the voyage on: the captain's orders one at a time, then the day. */
 const tick = (seconds: number): void => {
   if (asking || speed === 0) return;
+  if (voyage.hazard) {
+    steer(seconds);
+    return;
+  }
   clock += seconds * speed * pace;
   if (voyage.ended) {
     if (voyage.auto && clock / speed / pace > NEXT_VOYAGE) begin(true);
@@ -198,8 +336,9 @@ const tick = (seconds: number): void => {
     command(order);
   }
   if (!voyage.ended && clock >= (voyage.passage ? DAY : ORDER)) {
-    clock -= voyage.passage ? DAY : ORDER;
-    if (voyage.passage || voyage.auto) update(advanceDay(voyage));
+    // A hazard holds the day up, and it passes as soon as she is through.
+    const length = voyage.passage ? DAY : ORDER;
+    if ((voyage.passage || voyage.auto) && newDay()) clock -= length;
   }
 };
 
@@ -217,12 +356,20 @@ const covered = (): Covered => {
 };
 
 const drawShip = (seconds: number): void => {
-  time += seconds;
+  const { hazard } = voyage;
+  const still = Boolean(asking) || speed === 0;
+  if (!hazard || !still) time += seconds;
   view.clear(covered());
   const { wind, kind } = weatherToday(voyage);
   const target = !voyage.passage ? 0.05 : kind === 'storm' ? 1 : wind * 0.45;
   rough += (target - rough) * Math.min(1, seconds * 0.8);
   const breeze = { towards: 1.1, strength: voyage.passage ? wind : 0.15 };
+  if (hazard) {
+    const swellNow = hazard.kind === 'storm' ? 0.8 : 0.25;
+    rough += (swellNow - rough) * Math.min(1, seconds * 2);
+    ship.draw(hazard.helm, { wind: hazard.wind, rough, load: loadOf(voyage), hazard }, time);
+    return;
+  }
   owed += seconds;
   while (owed >= 1 / HELM_RATE) {
     owed -= 1 / HELM_RATE;
@@ -256,7 +403,7 @@ const frame = (now: number): void => {
   last = now;
   tick(seconds);
   if (stale) refresh();
-  if (scenery === 'chart') drawChart();
+  if (scenery === 'chart' && !voyage.hazard) drawChart();
   else drawShip(seconds);
   document.body.dataset.ready = 'true';
   requestAnimationFrame(frame);

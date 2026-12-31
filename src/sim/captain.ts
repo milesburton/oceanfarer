@@ -77,8 +77,10 @@ const inHold = (voyage: Voyage): readonly GoodId[] =>
 
 /** Sells some cargo when there is nothing left to pay for something that matters. */
 const raiseMoney = (voyage: Voyage, need: number): Order => {
-  for (const good of inHold(voyage)) {
-    const amount = Math.min(held(voyage, good), Math.ceil(need / sellPrice(voyage, good)));
+  // Cargo bought today was thought worth having. Selling it back would only go round in circles.
+  const before = { ...voyage, stores: voyage.stores.filter((b) => b.day !== voyage.day) };
+  for (const good of inHold(before)) {
+    const amount = Math.min(held(before, good), Math.ceil(need / sellPrice(voyage, good)));
     if (amount > 0) return { type: 'sell', good, amount, why: 'We need the money for the ship and crew' };
   }
   return undefined;
@@ -320,6 +322,6 @@ const atSea = (voyage: Voyage, habits: Habits): Order => {
 export const orderFor =
   (habits: Habits) =>
   (voyage: Voyage): Order =>
-    voyage.passage ? atSea(voyage, habits) : inPort(voyage, habits);
+    voyage.hazard ? undefined : voyage.passage ? atSea(voyage, habits) : inPort(voyage, habits);
 
 export const nextOrder = orderFor(CAREFUL);

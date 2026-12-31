@@ -2,10 +2,12 @@ import { GOODS, type GoodId } from '../content/goods.ts';
 import { PORTS } from '../content/ports.ts';
 import { ROLES, SHIPS } from '../content/ships.ts';
 import { deserters, recruit, wagesOwed } from './crew.ts';
+import { isHelmCommand, obey } from './hazard.ts';
 import { withLog } from './log.ts';
 import { isForHire, isOffered, priceOf, saleValue } from './market.ts';
 import { clamp } from './random.ts';
 import { findLeg, milesOf } from './route.ts';
+import { fitnessOf } from './scene.ts';
 import { loadOf, MOST_LOAD, mendsBy, REFIT, refitCost, SPARE } from './ship.ts';
 import { addStores, amountOf, removeStores } from './stores.ts';
 import type { Batch, Command, Part, Voyage } from './types.ts';
@@ -243,13 +245,32 @@ const attemptAnywhere = (voyage: Voyage, command: Command): Outcome => {
       };
     case 'setAuto':
       return { voyage: { ...voyage, auto: command.on } };
+    case 'setMateSteers':
+      return { voyage: { ...voyage, mateSteers: command.on } };
     default:
       return no(NOT_IN_PORT);
   }
 };
 
+/** Orders that make sense with a storm, rocks or pirates to deal with. */
+const inHazard = (voyage: Voyage, command: Command): Outcome => {
+  const { hazard } = voyage;
+  if (!hazard) return no('There is no danger now');
+  if (command.type === 'handOver') {
+    // The wheel starts from the middle, not wherever the mate last had it.
+    const orders = { ...hazard.orders, rudder: 0 };
+    return { voyage: { ...voyage, hazard: { ...hazard, orders, mate: command.on } } };
+  }
+  if (!isHelmCommand(command)) return no('Not until she is out of danger');
+  const next = obey(hazard, command, fitnessOf(voyage));
+  return typeof next === 'string' ? no(next) : { voyage: { ...voyage, hazard: next } };
+};
+const ALWAYS: ReadonlySet<Command['type']> = new Set(['jettison', 'setAuto', 'setMateSteers', 'giveUp']);
+
 export const attempt = (voyage: Voyage, command: Command): Outcome => {
   if (voyage.ended && command.type !== 'setAuto') return no('The voyage is over');
+  const helm = isHelmCommand(command) || command.type === 'handOver';
+  if (helm || (voyage.hazard && !ALWAYS.has(command.type))) return inHazard(voyage, command);
   const inPort = voyage.passage ? undefined : attemptInPort(voyage, command);
   return inPort ?? attemptAnywhere(voyage, command);
 };

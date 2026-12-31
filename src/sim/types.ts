@@ -1,6 +1,7 @@
 import type { GoodId } from '../content/goods.ts';
 import type { PortId } from '../content/ports.ts';
 import type { Role, ShipKind } from '../content/ships.ts';
+import type { Hazard, Side } from './scene.ts';
 
 export type Part = 'hull' | 'sails';
 /** How much sail to carry: easy is safe, press is fast and hard on the ship. */
@@ -36,7 +37,7 @@ export interface Passage {
 }
 
 export type Ending = 'arrived' | 'foundered' | 'lost' | 'given-up';
-export type Cause = 'scurvy' | 'fever' | 'hunger' | 'thirst' | 'overboard';
+export type Cause = 'scurvy' | 'fever' | 'hunger' | 'thirst' | 'overboard' | 'pirates';
 
 export interface LogEntry {
   readonly day: number;
@@ -52,6 +53,9 @@ export interface Tally {
   readonly jettisoned: number;
   readonly storms: number;
   readonly calms: number;
+  /** Times she met each. */
+  readonly rocks: number;
+  readonly pirates: number;
   readonly overloadedDays: number;
   readonly deserters: number;
   readonly ports: readonly PortId[];
@@ -67,6 +71,12 @@ export interface Voyage {
   readonly inPortSince: number;
   /** Set only while at sea. */
   readonly passage?: Passage;
+  /** A storm, rocks or pirates being steered through now. The day waits for it. */
+  readonly hazard?: Hazard;
+  /** The day of the last hazard, so each is met once. */
+  readonly faced: number;
+  /** Leave every hazard to the mate. */
+  readonly mateSteers: boolean;
   readonly ended?: { readonly how: Ending; readonly text: string };
   /** Shillings. */
   readonly money: number;
@@ -100,6 +110,14 @@ type Order =
   | { readonly type: 'setCanvas'; readonly canvas: Canvas }
   | { readonly type: 'setRation'; readonly ration: Ration }
   | { readonly type: 'sail'; readonly to: PortId }
+  /** At the helm in a hazard. Rudder -1 is hard to port; sail 1 is all she has. */
+  | { readonly type: 'steer'; readonly rudder: number; readonly sail: number }
+  | { readonly type: 'fire'; readonly side: Side }
+  /** Pays pirates to go away. */
+  | { readonly type: 'bargain' }
+  /** Hands this hazard to the mate, or takes it back. */
+  | { readonly type: 'handOver'; readonly on: boolean }
+  | { readonly type: 'setMateSteers'; readonly on: boolean }
   | { readonly type: 'giveUp' }
   | { readonly type: 'setAuto'; readonly on: boolean };
 
