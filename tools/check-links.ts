@@ -3,7 +3,7 @@ import { globSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve('dist');
-const BASE = 'https://milesburton.com/spithead/';
+const BASE = 'https://milesburton.com/oceanfarer/';
 
 const fileFor = (url: URL): string | undefined => {
   const path = join(ROOT, decodeURIComponent(url.pathname.slice(new URL(BASE).pathname.length)));

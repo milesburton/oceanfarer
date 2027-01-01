@@ -12,6 +12,6 @@ Docs (Starlight) in `docs/`. Called Spithead until January 2027. The page reads 
 - People are never cargo. The slave trade is explained honestly and is never something the player can do.
 - CC0 or public domain art and data only. Record every source in `docs/.../reference/credits.md`.
 - No sound.
-- Public repository, live at https://milesburton.com/spithead/. Every push to `main` deploys once CI passes.
+- Public repository, live at https://milesburton.com/oceanfarer/. Every push to `main` deploys once CI passes.
   Keep homelab details out of it.
 - Explanations go in `docs/`; code comments stay short.

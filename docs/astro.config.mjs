@@ -4,12 +4,12 @@ import { defineConfig } from 'astro/config';
 
 export default defineConfig({
   site: 'https://milesburton.com',
-  base: '/spithead/docs',
+  base: '/oceanfarer/docs',
   integrations: [
     starlight({
       title: 'Oceanfarer docs',
       description: 'How the voyage works, and how to change it.',
-      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/milesburton/spithead' }],
+      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/milesburton/oceanfarer' }],
       locales: { root: { label: 'English', lang: 'en-GB' } },
       sidebar: [
         { label: 'Overview', slug: 'index' },

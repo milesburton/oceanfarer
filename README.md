@@ -3,7 +3,7 @@
 An educational seafaring trading game in the spirit of the old trail games. It is 1825: hire a crew, load a
 merchant ship at Portsmouth, and try to reach Singapore round the Cape.
 
-**Play:** https://milesburton.com/spithead/ · **Docs:** https://milesburton.com/spithead/docs/
+**Play:** https://milesburton.com/oceanfarer/ · **Docs:** https://milesburton.com/oceanfarer/docs/
 
 ![Fitting out at the quay in Portsmouth](docs/public/preview.png)
 

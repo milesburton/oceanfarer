@@ -1,10 +1,10 @@
 {
-  "name": "spithead",
+  "name": "oceanfarer",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "homepage": "https://milesburton.com/spithead/",
-  "repository": "github:milesburton/spithead",
+  "homepage": "https://milesburton.com/oceanfarer/",
+  "repository": "github:milesburton/oceanfarer",
   "description": "An educational seafaring trading game: Portsmouth to Singapore in 1825",
   "type": "module",
   "engines": {
