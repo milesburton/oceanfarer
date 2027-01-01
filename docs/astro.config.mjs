@@ -7,7 +7,7 @@ export default defineConfig({
   base: '/spithead/docs',
   integrations: [
     starlight({
-      title: 'Spithead docs',
+      title: 'Oceanfarer docs',
       description: 'How the voyage works, and how to change it.',
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/milesburton/spithead' }],
       locales: { root: { label: 'English', lang: 'en-GB' } },

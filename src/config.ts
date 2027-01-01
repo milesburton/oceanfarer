@@ -1,2 +1,2 @@
-/** The working title. Rename the game here; the page and saves read it. */
-export const APP_NAME = 'Spithead';
+/** The name of the game; the page reads it. */
+export const APP_NAME = 'Oceanfarer';

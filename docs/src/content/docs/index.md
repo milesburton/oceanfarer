@@ -1,5 +1,5 @@
 ---
-title: Spithead
+title: Oceanfarer
 description: An educational seafaring trading game, from Portsmouth to Singapore in 1825.
 ---
 

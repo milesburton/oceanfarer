@@ -64,7 +64,7 @@ const thin = (ring: readonly Point[], step: number): readonly Point[] => {
 const bytes = new Uint8Array(await (await fetch(ARCHIVE)).arrayBuffer());
 const found = createHash('sha256').update(bytes).digest('hex');
 if (found !== SHA256) throw new Error(`The map data has changed: expected ${SHA256}, got ${found}`);
-const work = mkdtempSync(join(tmpdir(), 'spithead-chart-'));
+const work = mkdtempSync(join(tmpdir(), 'oceanfarer-chart-'));
 try {
   writeFileSync(join(work, 'land.zip'), bytes);
   execFileSync('unzip', ['-qo', join(work, 'land.zip'), '-d', work]);

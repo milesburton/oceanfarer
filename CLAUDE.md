@@ -1,7 +1,7 @@
-# Spithead
+# Oceanfarer
 
 An educational seafaring trading game: Portsmouth to Singapore in 1825. Vite, TypeScript and Three.js, no server.
-Docs (Starlight) in `docs/`. The name is a working title: the page reads it from `src/config.ts`.
+Docs (Starlight) in `docs/`. Called Spithead until January 2027. The page reads the name from `src/config.ts`.
 
 - `npm run check` before every commit; conventional commits.
 - `src/sim/` is pure: no Three.js, DOM, `Math.random` or mutation. Randomness is `hash(seed, day, id, salt)`

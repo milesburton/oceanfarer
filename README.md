@@ -1,4 +1,4 @@
-# Spithead
+# Oceanfarer
 
 An educational seafaring trading game in the spirit of the old trail games. It is 1825: hire a crew, load a
 merchant ship at Portsmouth, and try to reach Singapore round the Cape.

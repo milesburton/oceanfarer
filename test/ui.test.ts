@@ -3,6 +3,7 @@ import { NOTES } from '../src/content/notes.ts';
 import { LEGS, PORTS, type PortId } from '../src/content/ports.ts';
 import { attempt } from '../src/sim/commands.ts';
 import { milesOf, placeAlong } from '../src/sim/route.ts';
+import { serialise } from '../src/sim/save.ts';
 import type { Voyage } from '../src/sim/types.ts';
 import { commandShip, createVoyage, playDay } from '../src/sim/voyage.ts';
 import { createSaves } from '../src/storage.ts';
@@ -156,6 +157,12 @@ describe('browser saves', () => {
     const saves = createSaves(() => store);
     expect(saves.load()).toBeUndefined();
     expect(saves.save(crewed(2))).toBe(true);
+    expect(saves.load()).toEqual(crewed(2));
+    // A voyage saved under the game's old name still loads, until a newer one is saved.
+    kept.clear();
+    kept.set('spithead-voyage', serialise(crewed(3)));
+    expect(saves.load()).toEqual(crewed(3));
+    saves.save(crewed(2));
     expect(saves.load()).toEqual(crewed(2));
     const blocked = createSaves(() => {
       throw new Error('blocked');

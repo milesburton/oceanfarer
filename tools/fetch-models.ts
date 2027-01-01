@@ -30,7 +30,7 @@ const bytes = new Uint8Array(await (await fetch(ARCHIVE)).arrayBuffer());
 const found = createHash('sha256').update(bytes).digest('hex');
 if (found !== SHA256) throw new Error(`The art pack has changed: expected ${SHA256}, got ${found}`);
 
-const work = mkdtempSync(join(tmpdir(), 'spithead-art-'));
+const work = mkdtempSync(join(tmpdir(), 'oceanfarer-art-'));
 try {
   const archive = join(work, 'pack.zip');
   writeFileSync(archive, bytes);
