@@ -7,4 +7,4 @@ description: Taught honestly, never playable.
 and a voyage may meet the Royal Navy patrols that hunted slave ships.
 
 **Why.** The route passes places shaped by the trade. Leaving it out would mislead, and making it something to play
-would be wrong. The notes themselves are written in stage 6, from checked sources.
+would be wrong. [The history behind it](../../reference/history/#the-slave-trade) lists the sources.

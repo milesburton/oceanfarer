@@ -48,7 +48,8 @@ from Ceylon to England, in 1828. [East Indiamen](https://en.wikipedia.org/wiki/E
 
 **What is invented.** Every chance, the number of guns, the price of a bargain, and the pirates' boat. It is a model from
 the art pack with red sails, not a picture of any real vessel. It carries no skull and crossbones, because nothing we have
-read puts that flag in these waters in 1825. Who these pirates were, and why, is for stage 6.
+read puts that flag in these waters in 1825. [Who they were, and why](../history/#the-pirates-of-the-strait), is told after you
+meet them.
 
 ## The mate
 

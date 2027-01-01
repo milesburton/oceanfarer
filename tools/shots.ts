@@ -14,6 +14,10 @@ const steered = async (page: Page, wait: number) => {
   await press(page, 'Leave it to the mate');
   await page.waitForTimeout(wait);
 };
+const toSingapore = async (page: Page) => {
+  await press(page, 'Watch an automatic captain');
+  await page.waitForSelector('body[data-ended="arrived"]', { timeout: 150_000 });
+};
 type Shot = readonly [string, number, number, string, (page: Page) => Promise<void>];
 const SHOTS: readonly Shot[] = [
   ['start', 1280, 800, '?seed=7', async () => {}],
@@ -62,14 +66,26 @@ const SHOTS: readonly Shot[] = [
       await press(page, 'See the ship');
     },
   ],
+  ['end', 1280, 800, '?seed=3&pace=90', toSingapore],
+  ['phone-end', 390, 844, '?seed=3&pace=90', toSingapore],
   [
-    'end',
+    'books',
     1280,
     800,
-    '?seed=7&pace=90',
+    '?seed=3&pace=90',
     async (page) => {
-      await press(page, 'Watch an automatic captain');
-      await page.waitForSelector('body[data-ended="arrived"]', { timeout: 90_000 });
+      await toSingapore(page);
+      await page.getByText('Where the money went').click();
+    },
+  ],
+  [
+    'note',
+    1280,
+    800,
+    '?seed=7&pace=40',
+    async (page) => {
+      await watch(page, 45);
+      await page.locator('.waters summary').click();
     },
   ],
   ...(['storm', 'rocks', 'pirates'] as const).flatMap((kind): readonly Shot[] => [

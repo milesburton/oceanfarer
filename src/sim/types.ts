@@ -46,6 +46,15 @@ export interface LogEntry {
   readonly why?: string;
 }
 
+export type Spending = 'sales' | 'cargo' | 'stores' | 'wages' | 'repairs' | 'lodging' | 'pirates';
+/** What wore the hull: a storm is one steered through, weather is everything else. */
+export type Battering = 'weather' | 'storm' | 'rocks' | 'pirates';
+/** Shillings by what they went on, with days at sea and hull lost. */
+export type Books = Readonly<Record<Spending, number>> & {
+  readonly atSea: number;
+  readonly hull: Readonly<Partial<Record<Battering, number>>>;
+};
+
 /** What the account at the end of the voyage is written from. */
 export interface Tally {
   readonly deaths: Readonly<Partial<Record<Cause, number>>>;
@@ -59,6 +68,10 @@ export interface Tally {
   readonly overloadedDays: number;
   readonly deserters: number;
   readonly ports: readonly PortId[];
+  /** Stopped by a Navy patrol looking for slave ships. */
+  readonly patrolled?: true;
+  /** Missing from voyages saved before there were books. */
+  readonly books?: Books;
 }
 
 export interface Voyage {

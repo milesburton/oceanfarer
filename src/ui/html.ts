@@ -56,7 +56,10 @@ export const meter = (label: string, value: number, text: string, mood: Mood): s
 
 /** Changes a page to match new HTML while keeping the elements that stay, so focus and presses survive. */
 export const morph = (from: Element, to: Element): void => {
-  for (const { name } of [...from.attributes]) if (!to.hasAttribute(name)) from.removeAttribute(name);
+  // The reader opens and closes `details`, so leave that alone.
+  for (const { name } of [...from.attributes])
+    if (!to.hasAttribute(name) && !(name === 'open' && from.tagName === 'DETAILS'))
+      from.removeAttribute(name);
   for (const { name, value } of [...to.attributes])
     if (from.getAttribute(name) !== value) from.setAttribute(name, value);
   const wanted = [...to.childNodes];

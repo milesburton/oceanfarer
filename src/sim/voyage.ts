@@ -1,6 +1,8 @@
 import { GOOD_IDS } from '../content/goods.ts';
 import { PORTS } from '../content/ports.ts';
 import { SHIPS } from '../content/ships.ts';
+import { waterAt } from '../content/waters.ts';
+import { battered, booked, dayAtSea, NEW_BOOKS } from './books.ts';
 import { nextOrder } from './captain.ts';
 import { attempt } from './commands.ts';
 import { type Conditions, liveADay, moraleTarget, RATIONS, wagesOwed } from './crew.ts';
@@ -12,7 +14,7 @@ import { SALT } from './salts.ts';
 import { has, loadOf, milesToday, wearToday, worn } from './ship.ts';
 import { amountOf, goodUntil, isFood, isWater, serve, spoil } from './stores.ts';
 import type { Cause, Voyage } from './types.ts';
-import { weatherToday } from './where.ts';
+import { placeOf, weatherToday } from './where.ts';
 
 export { placeOf, weatherToday } from './where.ts';
 
@@ -49,6 +51,7 @@ export const createVoyage = (seed: number, auto = false): Voyage => ({
     overloadedDays: 0,
     deserters: 0,
     ports: ['portsmouth'],
+    books: NEW_BOOKS,
   },
 });
 
@@ -108,10 +111,11 @@ const liveAboard = (voyage: Voyage): Voyage => {
   );
   const kinds = food ? new Set(food.eaten.map((b) => b.good)).size : 2;
   const target = moraleTarget(voyage, fed, kinds, cook);
+  const lodging = inPort ? Math.min(voyage.money, crew.length * 2) : 0;
   const lived: Voyage = {
-    ...voyage,
+    ...booked(voyage, 'lodging', lodging),
     stores: drugs.stores,
-    money: inPort ? Math.max(0, voyage.money - crew.length * 2) : voyage.money,
+    money: voyage.money - lodging,
     crew: fates.filter((f) => !f.died).map((f) => f.sailor),
     morale: voyage.morale + (target - voyage.morale) * 0.06,
   };
@@ -142,7 +146,7 @@ const settle = (voyage: Voyage): Voyage => {
   const wages = Math.max(0, wagesOwed(voyage.crew.filter((s) => s.unpaid > 0)));
   return withLog(
     {
-      ...voyage,
+      ...booked(booked(voyage, 'sales', sales), 'wages', wages),
       money: voyage.money + sales - wages,
       stores: [],
       ended: { how: 'arrived', text: 'She reached Singapore and sold her cargo' },
@@ -176,6 +180,18 @@ const arrive = (voyage: Voyage): Voyage => {
   return passage.to === 'singapore' ? settle(docked) : portCall(docked);
 };
 
+const PATROL_CHANCE = 0.06;
+/** The Navy may stop her once off West Africa. It costs nothing, since she has nobody to hide. */
+const patrol = (voyage: Voyage): Voyage =>
+  !voyage.tally.patrolled &&
+  waterAt(placeOf(voyage)) === 'west-africa' &&
+  hash(voyage.seed, voyage.day, SALT.patrol) < PATROL_CHANCE
+    ? withLog(
+        { ...voyage, tally: { ...voyage.tally, patrolled: true } },
+        'A Navy patrol stopped us, looking for slave ships, and let us go',
+      )
+    : voyage;
+
 const sailOn = (voyage: Voyage): Voyage => {
   const { passage } = voyage;
   if (!passage) return voyage;
@@ -194,7 +210,8 @@ const sailOn = (voyage: Voyage): Voyage => {
       overloadedDays: voyage.tally.overloadedDays + (loadOf(voyage) > 1 ? 1 : 0),
     },
   };
-  return storm && !steered ? stormCosts(moved) : moved;
+  const noted = patrol(dayAtSea(battered(moved, 'weather', voyage.ship.hull)));
+  return storm && !steered ? stormCosts(noted) : noted;
 };
 
 const lost = (voyage: Voyage): Voyage => {

@@ -228,6 +228,32 @@ output {
   color: var(--gold);
   font-weight: 700;
 }
+.account small {
+  display: block;
+  opacity: 0.8;
+}
+details {
+  margin: 6px 0;
+}
+summary {
+  cursor: pointer;
+  color: var(--gold);
+}
+.books {
+  width: 100%;
+  border-collapse: collapse;
+}
+.books th {
+  font-weight: 400;
+  text-align: left;
+}
+.books td {
+  text-align: right;
+}
+.books tr:last-child > * {
+  border-top: 1px solid #54616b;
+  font-weight: 700;
+}
 .note a {
   color: var(--gold);
   font-size: 0.8rem;

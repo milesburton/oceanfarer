@@ -47,8 +47,6 @@ monsoon. St Helena is left out, for the reason given in [ports and trade](../tra
 She reaches Singapore, founders, loses her whole crew, or the voyage is given up. On arrival the cargo is sold and the
 crew paid off. What the ship herself would fetch counts towards the result.
 
-## Still to check
+## How long it takes
 
-The usual length of a voyage in the 1820s needs a source that has been read directly. The game's average is about 157 days
-with stops. One [history of the East Indiamen](https://www.gutenberg.org/ebooks/54561) says it took them three months to
-reach the Cape, writing of the early 1700s.
+About 157 days on average, with stops. [Real voyages took four or five months](../history/#how-long-the-voyage-took).

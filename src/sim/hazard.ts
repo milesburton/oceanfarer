@@ -1,5 +1,7 @@
 import { CARGO, GOODS } from '../content/goods.ts';
-import { PORTS } from '../content/ports.ts';
+import { type Place, PORTS } from '../content/ports.ts';
+import { waterAt } from '../content/waters.ts';
+import { battered, booked } from './books.ts';
 import { withLog } from './log.ts';
 import { helmOrder, lookout } from './mate.ts';
 import { createPirates, fire, RANGE, stepPirates } from './pirates.ts';
@@ -21,11 +23,10 @@ const ROCKS_CHANCE = 0.4;
 const ROCKS_NO_MATE = 0.75;
 
 /** Chance of pirates each day, in the two waters where the sources put them. */
-export const pirateRisk = ([lat, lon]: readonly [number, number]): number => {
-  if (lon > 94 && Math.abs(lat) < 8) return 0.05;
-  if (lon < 0 && Math.abs(lat) < 15) return 0.012;
-  return 0;
-};
+export const pirateRisk = (place: Place): number =>
+  ({ malacca: 0.05, 'west-africa': 0.012, 'southern-ocean': 0, 'north-atlantic': 0 })[
+    waterAt(place) ?? 'north-atlantic'
+  ];
 
 /** The hazard waiting today, if there is one and it has not been met yet. */
 export const hazardToday = (voyage: Voyage): HazardKind | undefined => {
@@ -108,7 +109,7 @@ const lose = (voyage: Voyage, cause: Cause, count: number): Voyage => {
 };
 
 const robbed = (voyage: Voyage, share: number): Voyage => ({
-  ...voyage,
+  ...booked(voyage, 'pirates', Math.round(voyage.money * share)),
   money: voyage.money - Math.round(voyage.money * share),
   stores: CARGO.reduce(
     (stores, good) => removeStores(stores, good, Math.ceil(amountOf(voyage.stores, good) * share)),
@@ -148,12 +149,11 @@ const finish = (voyage: Voyage, scene: Hazard): Voyage => {
   const { hazard: _, ...rest } = voyage;
   const { kind, harm, lost, outcome } = scene;
   const met = kind === 'storm' ? {} : { [kind]: voyage.tally[kind] + 1 };
-  const after: Voyage = {
-    ...rest,
-    faced: voyage.day,
-    ship: worn(voyage, harm),
-    tally: { ...voyage.tally, ...met },
-  };
+  const after = battered(
+    { ...rest, faced: voyage.day, ship: worn(voyage, harm), tally: { ...voyage.tally, ...met } },
+    kind,
+    voyage.ship.hull,
+  );
   if (outcome === 'sunk') {
     const place = voyage.passage ? ` on the way to ${PORTS[voyage.passage.to].name}` : '';
     return withLog({ ...after, ended: { how: 'foundered', text: FATE[kind] + place } }, FATE[kind]);

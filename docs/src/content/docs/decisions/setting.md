@@ -11,4 +11,4 @@ description: Why the game is set in 1825.
 trade with India but left it the China trade. There was no Suez Canal, so the way east was round the Cape of Good Hope.
 
 **Consequences.** African ports fall naturally on the route. China is out of bounds. Whether a private ship needed a
-licence for this voyage still has to be checked before the game says anything about it.
+licence for this voyage has not been found out, so the game says nothing about it.

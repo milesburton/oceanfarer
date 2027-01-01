@@ -1,4 +1,5 @@
 import { CARGO, GOODS } from '../content/goods.ts';
+import { waterAt } from '../content/waters.ts';
 import { attempt } from '../sim/commands.ts';
 import { ransom } from '../sim/hazard.ts';
 import { HELM_RATE } from '../sim/helm.ts';
@@ -9,7 +10,9 @@ import { loadOf } from '../sim/ship.ts';
 import { amountOf } from '../sim/stores.ts';
 import { SEAS, STORM_SAIL } from '../sim/storm.ts';
 import type { Command, Voyage } from '../sim/types.ts';
+import { placeOf } from '../sim/where.ts';
 import { button, escaped, meter } from './html.ts';
+import { aboutWaters } from './notes.ts';
 
 interface Guide {
   readonly title: string;
@@ -140,6 +143,9 @@ export const aftermath = (voyage: Voyage, since: number): string => {
     .toReversed()
     .map(({ text }) => `<li>${escaped(text)}</li>`)
     .join('');
-  return `<h2>The danger is past</h2><ul>${lines}</ul><p>Hull ${percent(voyage.ship.hull / 100)}, sails ${percent(voyage.ship.sails / 100)}.</p>
+  const water = waterAt(placeOf(voyage));
+  // The Strait's note is about its pirates, so only show it after meeting them.
+  const who = water === 'malacca' && /pirates/i.test(lines) ? aboutWaters(water) : '';
+  return `<h2>The danger is past</h2><ul>${lines}</ul><p>Hull ${percent(voyage.ship.hull / 100)}, sails ${percent(voyage.ship.sails / 100)}.</p>${who}
 <p class="row">${button('Sail on', { ask: 'sail-on' })}</p>`;
 };

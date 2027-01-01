@@ -29,7 +29,7 @@ may not be looking for a ship.
 
 ## What comes from sources
 
-The notes shown in each port link to their sources and are kept in `src/content/notes.ts`. All were read on 2026-12-30.
+The notes shown in each port link to their sources and are kept in `src/content/notes.ts`. [The history behind it](../history/) lists them all.
 
 - **Goods.** [Madeira supplied wine](https://en.wikipedia.org/wiki/Madeira_wine) to ships bound for the East Indies.
   Cape Verde [produced salt](https://en.wikipedia.org/wiki/History_of_Cape_Verde). Mauritius

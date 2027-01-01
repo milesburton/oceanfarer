@@ -2,6 +2,8 @@ import { CARGO, GOOD_IDS, GOODS, type GoodId } from '../content/goods.ts';
 import { NOTES } from '../content/notes.ts';
 import { PORTS, type PortId } from '../content/ports.ts';
 import { ROLES, type Role, SHIPS, type ShipKind } from '../content/ships.ts';
+import { waterAt } from '../content/waters.ts';
+import { accountOf, gainOf, type Line, ledger, type Remark } from '../sim/account.ts';
 import { daysFor, wantedStores } from '../sim/captain.ts';
 import { attempt } from '../sim/commands.ts';
 import { wagesOwed } from '../sim/crew.ts';
@@ -11,10 +13,11 @@ import { findLeg, legsFrom, milesOf } from '../sim/route.ts';
 import { mendsBy, REFIT, refitCost, SPARE } from '../sim/ship.ts';
 import { amountOf, wholeUnits } from '../sim/stores.ts';
 import type { Command, Part, Voyage } from '../sim/types.ts';
-import { PURSE, weatherToday, worthOf } from '../sim/voyage.ts';
+import { placeOf, weatherToday } from '../sim/voyage.ts';
 import { date, days, miles, money, units } from './format.ts';
 import { helmPanel } from './helm.ts';
 import { button, escaped, type Mood, meter } from './html.ts';
+import { aboutWaters, noteList } from './notes.ts';
 
 export const TABS = ['Ashore', 'Ship', 'Crew', 'Stores', 'Cargo', 'Sail'] as const;
 export type Tab = (typeof TABS)[number];
@@ -201,15 +204,6 @@ const cargoTab = (voyage: Voyage, plan: PortId): string => {
 ${rows ? `<ul class="goods">${rows}</ul>` : '<p>There is no cargo on sale here, and none aboard to sell.</p>'}`;
 };
 
-/** What is known about a place, with where to read more. */
-const notes = (port: PortId): string =>
-  NOTES[port]
-    .map(
-      ({ text, source, url }) =>
-        `<p class="note">${escaped(text)} <a href="${escaped(url)}" target="_blank" rel="noopener">${escaped(source)}</a></p>`,
-    )
-    .join('');
-
 const listed = (words: readonly string[]): string =>
   words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : (words[0] ?? '');
 
@@ -218,7 +212,7 @@ const ashoreTab = ({ port }: Voyage): string => {
   const yards = yard > 1.05 ? 'Repairs cost more here' : yard < 0.95 ? 'Repairs are cheap here' : '';
   const wares = listed(offers.map((good) => GOODS[good].name.toLowerCase()));
   return `<h2>${name}</h2><p>${wares ? `On sale for trade: ${wares}.` : 'No cargo is on sale, but merchants will buy yours.'}${yards ? ` ${yards}.` : ''}</p>
-<h3>About this place</h3>${notes(port)}`;
+<h3>About this place</h3>${noteList(NOTES[port])}`;
 };
 
 /** What would worry a sensible mate about leaving now. */
@@ -332,6 +326,7 @@ ${partMeter('Hull', voyage.ship.hull)}${partMeter('Sails', voyage.ship.sails)}
 <p><small>Spares: ${units(amountOf(voyage.stores, 'timber'))} timber, ${units(amountOf(voyage.stores, 'canvas'))} canvas, ${units(amountOf(voyage.stores, 'medicine'))} medicine</small></p>
 ${partMeter('Health', look.health)}${partMeter('Spirits', voyage.morale)}
 <p>${voyage.crew.length} aboard${sick > 0 ? `: ${look.fever} with fever, ${look.scurvy} with scurvy` : ', nobody ill'}.</p>
+${aboutWaters(waterAt(placeOf(voyage)))}
 ${loadPicture(look.load)}
 ${heavy.length > 0 ? `<p class="row">${heavy.map((good) => order(voyage, `Throw 10 ${GOODS[good].name.toLowerCase()} overboard`, { type: 'jettison', good, amount: Math.min(10, amountOf(voyage.stores, good)) })).join('')}</p>` : ''}
 <details><summary>The crew</summary>${crewList(voyage)}</details>`;
@@ -351,32 +346,49 @@ export const logbook = (voyage: Voyage): string =>
     )
     .join('')}</ol>`;
 
-const CAUSES = {
-  scurvy: 'scurvy',
-  fever: 'fever',
-  hunger: 'hunger',
-  thirst: 'thirst',
-  overboard: 'the sea',
-  pirates: 'pirates',
+const LINES: Readonly<Record<Line['on'], string>> = {
+  sales: 'Everything sold',
+  cargo: 'Cargo bought',
+  stores: 'Food, water and spares',
+  wages: 'Wages',
+  repairs: 'Shipwrights',
+  lodging: 'Meals in port',
+  pirates: 'Money taken by pirates',
+  wear: 'Wear to the ship',
+};
+const books = (voyage: Voyage): string => {
+  const lines = ledger(voyage);
+  if (!lines) return '';
+  const row = (name: string, shillings: number) =>
+    `<tr><th scope="row">${name}</th><td>${money(shillings)}</td></tr>`;
+  return `<details><summary>Where the money went</summary><table class="books">${lines
+    .map(({ on, shillings }) => row(LINES[on], shillings))
+    .join('')}${row('In all', gainOf(voyage))}</table></details>`;
 };
 
-const times = (count: number): string => (count === 1 ? 'once' : count === 2 ? 'twice' : `${count} times`);
+const remarks = (title: string, said: readonly Remark[]): string =>
+  said.length > 0
+    ? `<h3>${title}</h3><ul class="account">${said
+        .map(({ text, why }) => `<li>${text}${why ? `<small>${why}</small>` : ''}</li>`)
+        .join('')}</ul>`
+    : '';
 
 export const endCard = (voyage: Voyage, again: string): string => {
-  const { ended, tally } = voyage;
+  const { ended, tally, crew } = voyage;
   if (!ended) return '';
-  const gain = worthOf(voyage) - PURSE;
-  const deaths = Object.entries(tally.deaths) as [keyof typeof CAUSES, number][];
   const arrived = ended.how === 'arrived';
-  const line = (when: boolean, text: string) => (when ? `<li>${text}</li>` : '');
-  return `<h2>${arrived ? 'Singapore!' : 'The voyage is over'}</h2><p>${ended.text}, ${days(voyage.day)} after fitting out began.</p><ul>
-${line(arrived, gain >= 0 ? `You are ${money(gain)} better off, counting the ship` : `You are ${money(-gain)} worse off, counting the ship`)}
-${line(arrived, `${voyage.crew.length} people came through`)}
-${deaths.map(([cause, count]) => `<li>${count} died of ${CAUSES[cause]}</li>`).join('')}
-${line(tally.deserters > 0, `${tally.deserters} deserted`)}
-${line(tally.storms > 0, `${days(tally.storms)} of storm`)}
-${line(tally.rocks > 0, `Rocks met ${times(tally.rocks)}`)}
-${line(tally.pirates > 0, `Pirates met ${times(tally.pirates)}`)}
-${line(tally.overloadedDays > 0, `${days(tally.overloadedDays)} overloaded`)}
-${line(tally.spoiled >= 1, `${Math.round(tally.spoiled)} loads of food rotted`)}</ul>${arrived ? notes('singapore') : ''}<p class="row">${again}</p>`;
+  const gain = gainOf(voyage);
+  const account = accountOf(voyage);
+  const atSea = tally.books ? `, ${tally.books.atSea} of them at sea` : '';
+  const result = arrived
+    ? `<p><strong>You are ${money(Math.abs(gain))} ${gain >= 0 ? 'better' : 'worse'} off</strong>, counting the ship. ${crew.length} people came through.</p>`
+    : '';
+  return `<h2>${arrived ? 'Singapore!' : 'The voyage is over'}</h2><p>${ended.text}, after ${days(voyage.day)}${atSea}.</p>${result}
+${remarks(
+  'What went well',
+  account.filter(({ tone }) => tone === 'good'),
+)}${remarks(
+  'What went badly',
+  account.filter(({ tone }) => tone === 'bad'),
+)}${arrived ? books(voyage) : ''}<p class="row">${again}</p>${arrived ? `<h3>About this place</h3>${noteList(NOTES.singapore)}` : ''}`;
 };

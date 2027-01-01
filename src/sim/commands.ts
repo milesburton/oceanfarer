@@ -1,6 +1,7 @@
 import { GOODS, type GoodId } from '../content/goods.ts';
 import { PORTS } from '../content/ports.ts';
 import { ROLES, SHIPS } from '../content/ships.ts';
+import { booked } from './books.ts';
 import { deserters, recruit, wagesOwed } from './crew.ts';
 import { isHelmCommand, obey } from './hazard.ts';
 import { withLog } from './log.ts';
@@ -82,7 +83,11 @@ const attemptInPort = (voyage: Voyage, command: Command): Outcome | undefined =>
       const batch = { good: command.good, amount: command.amount, day: voyage.day };
       return {
         voyage: withLog(
-          { ...voyage, money: money - cost, stores: addStores(stores, batch) },
+          {
+            ...booked(voyage, GOODS[command.good].kind === 'cargo' ? 'cargo' : 'stores', cost),
+            money: money - cost,
+            stores: addStores(stores, batch),
+          },
           `Bought ${name.toLowerCase()}: ${count(command.amount, unit)}`,
           command.why,
         ),
@@ -96,12 +101,18 @@ const attemptInPort = (voyage: Voyage, command: Command): Outcome | undefined =>
       const returned = Math.min(command.amount, Math.floor(amountOf(today, command.good)));
       const rest = command.amount - returned;
       if (amountOf(stores, command.good) < command.amount) return no('You do not have that many');
+      const [refund, taken] = [
+        returned * priceOf(seed, port, command.good),
+        saleValue(voyage, command.good, rest),
+      ];
+      const cargo = GOODS[command.good].kind === 'cargo';
+      const noted = booked(voyage, cargo ? 'cargo' : 'stores', -refund);
       return {
         voyage: withLog(
           {
-            ...voyage,
-            money:
-              money + returned * priceOf(seed, port, command.good) + saleValue(voyage, command.good, rest),
+            // Stores sold on are money not spent after all, rather than trade.
+            ...booked(noted, cargo ? 'sales' : 'stores', cargo ? taken : -taken),
+            money: money + refund + taken,
             sold: { ...voyage.sold, [command.good]: (voyage.sold[command.good] ?? 0) + rest },
             stores: removeStores(returnToday(stores, command.good, returned, voyage.day), command.good, rest),
           },
@@ -120,7 +131,7 @@ const attemptInPort = (voyage: Voyage, command: Command): Outcome | undefined =>
         voyage: withLog(
           // The advance covers their first month, so they are owed nothing until it is worked off.
           {
-            ...voyage,
+            ...booked(voyage, 'wages', wage),
             money: money - wage,
             crew: [...crew, { ...sailor, unpaid: -30 }],
             nextSailor: voyage.nextSailor + 1,
@@ -137,7 +148,11 @@ const attemptInPort = (voyage: Voyage, command: Command): Outcome | undefined =>
       if (owed > money) return no('You cannot pay them what they are owed');
       return {
         voyage: withLog(
-          { ...voyage, money: money - owed, crew: crew.filter((s) => s !== sailor) },
+          {
+            ...booked(voyage, 'wages', owed),
+            money: money - owed,
+            crew: crew.filter((s) => s !== sailor),
+          },
           `${sailor.name} was paid off`,
           command.why,
         ),
@@ -151,7 +166,7 @@ const attemptInPort = (voyage: Voyage, command: Command): Outcome | undefined =>
       return {
         voyage: withLog(
           {
-            ...voyage,
+            ...booked(voyage, 'wages', owed),
             money: money - owed,
             morale: clamp(voyage.morale + 8, 0, 100),
             crew: crew.map((s) => (s.unpaid > 0 ? { ...s, unpaid: 0 } : s)),
@@ -169,7 +184,7 @@ const attemptInPort = (voyage: Voyage, command: Command): Outcome | undefined =>
       return {
         voyage: withLog(
           {
-            ...voyage,
+            ...booked(voyage, 'repairs', cost),
             money: money - cost,
             ship: { ...voyage.ship, [part]: Math.min(100, voyage.ship[part] + REFIT) },
           },

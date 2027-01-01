@@ -1,6 +1,7 @@
 import type { PortId } from './ports.ts';
+import type { Water } from './waters.ts';
 
-/** Every claim here was read in its source on 2026-12-30. Do not add one from memory. */
+/** Every claim here was read in its source, listed in docs, history. Do not add one from memory. */
 export interface Note {
   readonly text: string;
   readonly source: string;
@@ -11,6 +12,27 @@ const wiki = (text: string, title: string, page = title): Note => ({
   text,
   source: `Wikipedia: ${title}`,
   url: `https://en.wikipedia.org/wiki/${encodeURIComponent(page.replaceAll(' ', '_'))}`,
+});
+
+const liberated = (text: string): Note => ({
+  text,
+  source: 'Domingues da Silva and others, Journal of African History, 2014',
+  url: 'https://doi.org/10.1017/S0021853714000371',
+});
+const crowther = (text: string): Note => ({
+  text,
+  source: 'Samuel Crowther, letter of 1837',
+  url: 'https://archive.org/details/journalsofrevjam00scho',
+});
+const amirell = (text: string): Note => ({
+  text,
+  source: 'Stefan Eklöf Amirell, Pirates of Empire, chapter 3',
+  url: 'https://doi.org/10.1017/9781108594516.004',
+});
+const buckley = (text: string): Note => ({
+  text,
+  source: 'C. B. Buckley, An Anecdotal History of Old Times in Singapore',
+  url: 'https://archive.org/details/ananecdotalhist00buckgoog',
 });
 
 export const NOTES: Readonly<Record<PortId, readonly Note[]>> = {
@@ -47,9 +69,11 @@ export const NOTES: Readonly<Record<PortId, readonly Note[]>> = {
       'Freetown was founded in 1792 by 1,196 African Americans, many of whom had escaped from slavery.',
       'Freetown',
     ),
-    wiki(
-      'The Royal Navy brought captured slave ships to courts here. Its squadron freed about 150,000 people, but caught only about 6 in every 100 of the ships that carried people across the Atlantic.',
-      'West Africa Squadron',
+    liberated(
+      'More than half of all the people freed from slave ships were landed here: 99,466 of them. Freedom had limits. Before 1816 more than a quarter were put into the army, with no choice. Later most were sent to villages nearby, and many walked home.',
+    ),
+    crowther(
+      'Samuel Crowther, taken off a slave ship as a boy, was landed here in June 1822. Six months later he could read. He became a teacher, and wrote down what had happened to him.',
     ),
   ],
   'cape-town': [
@@ -98,5 +122,53 @@ export const NOTES: Readonly<Record<PortId, readonly Note[]>> = {
       source: 'Library of Congress country study: Singapore',
       url: 'https://countrystudies.us/singapore/5.htm',
     },
+    buckley(
+      'In the 1820s a voyage from England took four or five months. In 1822 not one ship came straight here from England: European goods arrived by roundabout routes.',
+    ),
   ],
 };
+
+/** What there is to know about a stretch of sea. */
+export const SEA_NOTES: Readonly<Record<Water, { readonly title: string; readonly notes: readonly Note[] }>> =
+  {
+    'north-atlantic': {
+      title: 'Why your chart looks odd',
+      notes: [
+        wiki(
+          'This chart uses Mercator’s projection, the standard one for navigation since the 18th century. A steady compass course is a straight line on it. The price is that land far from the equator looks too big: Greenland seems as large as Africa, which is really 14 times its size.',
+          'Mercator projection',
+        ),
+      ],
+    },
+    'west-africa': {
+      title: 'The slave ships',
+      notes: [
+        liberated(
+          'Slave ships crossed here for decades after Britain banned the trade. They landed 2.8 million enslaved Africans. Patrols by several navies freed 181,000 people: only about 6 in every 100.',
+        ),
+        crowther(
+          'Samuel Crowther was one of 187 people on a slave ship that the Navy caught in 1822. Before it sailed, men and boys had been chained together by the neck and locked in a room, “almost suffocated, or bruised to death”. He was so used to being captured that he took the sailors for “new conquerors”.',
+        ),
+      ],
+    },
+    'southern-ocean': {
+      title: 'Why go so far south?',
+      notes: [
+        wiki(
+          'Strong west winds blow round the world in the far south. From 1611 Dutch ships used them to cross to Java, which halved the voyage. The danger was turning north too late, because nobody could measure well how far east they had come. Many were wrecked on Australia.',
+          'Brouwer Route',
+        ),
+      ],
+    },
+    malacca: {
+      title: 'Who were the pirates?',
+      notes: [
+        amirell(
+          'Raiders came here from all around: Malays from Johor, Riau and Brunei, Bugis, Dayaks, Acehnese, and Iranun from the Philippines. Some were small bands. Others were backed in secret by local rulers, and raided coasts mainly to capture people as slaves. Most of their victims were local traders in small boats.',
+        ),
+        amirell(
+          'Why? Raffles blamed the Dutch, whose trading rules had ruined local trade and local rulers. Others said that Malays were pirates by nature. In 1832 the British admiral here refused to treat people as pirates without proof. British ports made things worse themselves, by selling weapons.',
+        ),
+      ],
+    },
+  };
