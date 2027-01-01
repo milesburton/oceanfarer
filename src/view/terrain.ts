@@ -4,7 +4,7 @@ import { clamp, hash, noise, smoothstep } from '../sim/random.ts';
 /** How far the land runs: east to west, then north to south. */
 export const LAND = { west: -62, east: 46, north: -72, south: -5.2 } as const;
 /** Height of level ground near the quay. */
-const GROUND = 0.75;
+export const GROUND = 0.75;
 const SEABED = -2.5;
 
 const fromMiddle = ({ at, size }: { at: Spot; size: Spot }, x: number, z: number): number =>

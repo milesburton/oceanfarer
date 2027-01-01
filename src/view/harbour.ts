@@ -16,13 +16,16 @@ import { SHIPS } from '../content/ships.ts';
 import { noise } from '../sim/random.ts';
 import { loadModel } from './models.ts';
 import { swell } from './swell.ts';
-import { type House, heightAt, housesOf, LAND, slopeAt, type Tree, treesOf } from './terrain.ts';
+import { GROUND, type House, heightAt, housesOf, LAND, slopeAt, type Tree, treesOf } from './terrain.ts';
 
 const QUAY = 'structure-platform-dock';
 const PALMS = ['palm-detailed-bend', 'palm-detailed-straight'] as const;
 const DARK = '#2b1712';
 const ROCK = new Color('#83908f');
 const CELL = 1.2;
+const FAR = 160;
+/** Just under the detailed land, so the two never flicker where they overlap. */
+const LEVEL = GROUND - 0.02;
 
 /** Gives every corner one colour, so the whole scene can be a single mesh. */
 const painted = (
@@ -74,6 +77,26 @@ const ground = (harbour: Harbour): BufferGeometry => {
     if (slopeAt(harbour, x, z) > 1.15 + patch * 0.5) return ROCK;
     return y + patch * 2.5 > 3.4 ? high : low;
   });
+};
+
+/** Level land out to the horizon, so a wide screen never shows where the detailed land stops. */
+const beyond = (harbour: Harbour): readonly BufferGeometry[] => {
+  const { west, east, north, south } = LAND;
+  const slab = (x1: number, x2: number, z1: number, z2: number, top: number, hex: string) =>
+    plain(box(x2 - x1, 1, z2 - z1, (x1 + x2) / 2, top - 0.5, (z1 + z2) / 2), hex);
+  const { low, shore } = harbour.soil;
+  const edge = south - 1;
+  const sides = [
+    [-FAR, west + CELL],
+    [east - CELL, FAR],
+  ] as const;
+  return [
+    slab(-FAR, FAR, -FAR, north + CELL, LEVEL, low),
+    ...sides.flatMap(([from, to]) => [
+      slab(from, to, north, edge, LEVEL, low),
+      slab(from, to, edge - 1, south, LEVEL - 0.3, shore),
+    ]),
+  ];
 };
 
 const roofOf = ({ wide, deep, tall }: House): BufferGeometry => {
@@ -154,6 +177,7 @@ export const createHarbours = async (): Promise<Harbours> => {
     const trees = treesOf(harbour);
     const parts = [
       ground(harbour),
+      ...beyond(harbour),
       ...housesOf(harbour).flatMap(houseParts),
       ...(harbour.woods.kind === 'round' ? trees.flatMap(treeParts) : []),
     ];

@@ -101,6 +101,7 @@ const SHOTS: readonly Shot[] = [
     [`phone-${port}`, 390, 844, `?seed=7&port=${port}`, async () => {}],
   ]),
   ['broadside', 1280, 800, '?seed=7&try=pirates', (page) => steered(page, 26_000)],
+  ['wide-port', 2560, 1080, '?seed=7&port=cape-town', async () => {}],
   ['side-port', 844, 390, '?seed=7', (page) => press(page, 'I will be captain')],
   ['side-sea', 844, 390, '?seed=7&pace=40', (page) => watch(page, 60)],
   ['side-pirates', 844, 390, '?seed=7&try=pirates', (page) => press(page, 'Take the helm')],
