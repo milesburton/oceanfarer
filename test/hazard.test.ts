@@ -167,6 +167,15 @@ describe('pirates', () => {
     expect(share(run('pirates'), 'beaten')).toBeGreaterThan(0.3);
   });
 
+  it('come aboard less often when there is a mate to hold fire', () => {
+    const boardings = (mate: boolean) =>
+      share(
+        [1, 2, 3, 4, 5].flatMap((day) => run('pirates', { mate, day })),
+        'boarded',
+      );
+    expect(boardings(true)).toBeLessThan(boardings(false));
+  });
+
   it('are hit only from the side that faces them, within range', () => {
     const helm = { x: 0, z: 0, heading: 0, speed: 0, rudder: 0, sail: 0 };
     // Heading 0 faces +z, and +x is to port.

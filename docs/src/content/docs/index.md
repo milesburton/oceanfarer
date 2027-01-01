@@ -8,4 +8,5 @@ of the Cape. Food rots, people fall ill, ships wear out, and an overloaded ship 
 
 An automatic captain can play the whole game, by the same rules as you, and explains each decision.
 
-The game is being built in stages. The [roadmap](./reference/roadmap/) says what exists.
+A voyage takes about 45 minutes by hand. [Start with how to play](./guides/playing/), read
+[the history behind it](./reference/history/), or see [how hard it is](./reference/balance/).

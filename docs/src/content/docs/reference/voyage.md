@@ -10,11 +10,12 @@ always give the same voyage. The numbers are tuned for play unless a source is g
 
 1. **Weather.** Calm, fair or storm. It can be seen in the morning, before giving orders. The far south is the roughest;
    there is little wind near the equator. In the northern Indian Ocean the season helps from June to September and hinders
-   from November to February.
+   from November to February. Good and bad spells of wind can last some weeks.
 2. **Progress.** Wind, sail set, fit hands, spirits, torn sails and load all change the day's miles. Without a mate some
    miles are wasted.
 3. **Damage.** Storms do most of it. Too much sail makes it worse, and an overloaded ship can be swamped.
-4. **Food and water.** Whatever will go off soonest is used first. Short and half rations stretch both.
+4. **Food and water.** Whatever will go off soonest is used first. Short and half rations stretch both,
+   but people slowly weaken on them.
 5. **Health.** See below. Someone too ill to work is a pair of hands lost.
 6. **Rot.** Fresh food lasts under two weeks, lemons about six, biscuit eight months, salt meat over a year. A cook makes
    food last a fifth longer. Water never runs out by rotting, but after two months it brings fever.
@@ -49,4 +50,4 @@ crew paid off. What the ship herself would fetch counts towards the result.
 
 ## How long it takes
 
-About 157 days on average, with stops. [Real voyages took four or five months](../history/#how-long-the-voyage-took).
+About 158 days on average, with stops. [Real voyages took four or five months](../history/#how-long-the-voyage-took).

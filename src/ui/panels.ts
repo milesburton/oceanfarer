@@ -1,4 +1,5 @@
 import { CARGO, GOOD_IDS, GOODS, type GoodId } from '../content/goods.ts';
+import { HARBOURS } from '../content/harbours.ts';
 import { NOTES } from '../content/notes.ts';
 import { PORTS, type PortId } from '../content/ports.ts';
 import { ROLES, type Role, SHIPS, type ShipKind } from '../content/ships.ts';
@@ -209,10 +210,12 @@ const listed = (words: readonly string[]): string =>
 
 const ashoreTab = ({ port }: Voyage): string => {
   const { name, offers, yard } = PORTS[port];
+  const { truth, source } = HARBOURS[port];
   const yards = yard > 1.05 ? 'Repairs cost more here' : yard < 0.95 ? 'Repairs are cheap here' : '';
   const wares = listed(offers.map((good) => GOODS[good].name.toLowerCase()));
   return `<h2>${name}</h2><p>${wares ? `On sale for trade: ${wares}.` : 'No cargo is on sale, but merchants will buy yours.'}${yards ? ` ${yards}.` : ''}</p>
-<h3>About this place</h3>${noteList(NOTES[port])}`;
+<h3>About this place</h3>${noteList(NOTES[port])}
+<h3>In the picture</h3><p class="note">${truth}. The rest is invented. <a href="${source}" target="_blank" rel="noopener">Wikipedia</a></p>`;
 };
 
 /** What would worry a sensible mate about leaving now. */

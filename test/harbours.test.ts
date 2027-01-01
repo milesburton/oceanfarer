@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { HARBOURS } from '../src/content/harbours.ts';
 import { PORTS, type PortId } from '../src/content/ports.ts';
@@ -10,7 +10,8 @@ describe('the harbours', () => {
   it('give every port its own scene, with its source', () => {
     expect(Object.keys(HARBOURS)).toEqual(Object.keys(PORTS));
     expect(new Set(ALL.map(([, { truth }]) => truth)).size).toBe(ALL.length);
-    for (const [port, { source }] of ALL) expect(source, port).toMatch(/^https:/);
+    const page = readFileSync('docs/src/content/docs/reference/harbours.md', 'utf8');
+    for (const [port, { source }] of ALL) expect(page, port).toContain(source);
   });
 
   it('leave deep water where the ship lies, and land behind the quay', () => {

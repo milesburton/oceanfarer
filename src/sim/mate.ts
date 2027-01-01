@@ -68,7 +68,9 @@ const fromPirates = (scene: PiratesScene, fit: Fitness): Command | undefined => 
   const { helm, foe, wind, loading } = scene;
   if (fit.hull - scene.harm.hull < 18 && gapBetween(helm, foe) < RANGE) return { type: 'bargain' };
   const side = bears(scene);
-  if (side && loading[side] === 0 && gapBetween(helm, foe) < RANGE * 0.8) return { type: 'fire', side };
+  // Shots tell most close to. A good mate holds fire; others let fly too soon.
+  const near = RANGE * (fit.mate ? 0.7 : 0.8);
+  if (side && loading[side] === 0 && gapBetween(helm, foe) < near) return { type: 'fire', side };
   const them = bearing(helm, foe);
   if (gapBetween(helm, foe) < RANGE * 1.15) {
     // Bring whichever side is loaded round to them by the shorter turn.

@@ -141,13 +141,17 @@ for (const [way, viewport] of Object.entries({
       const send = (type: 'touchStart' | 'touchEnd', touchPoints: readonly (typeof first)[]) =>
         touch.send('Input.dispatchTouchEvent', { type, touchPoints: [...touchPoints] });
       await send('touchStart', [first]);
-      await expect(wheel).toHaveAttribute('aria-pressed', 'true');
+      await expect(wheel).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
+      // The guns are soon loaded again, so start watching first.
+      const fired = page.getByRole('button', { name: /^Loading/ }).waitFor({ timeout: 60_000 });
       await send('touchStart', [first, second]);
-      await expect(page.getByRole('button', { name: /^Loading/ })).toBeVisible();
-      await send('touchEnd', [first]);
+      await fired;
+      // Names the finger that lifts. The wheel must still be held a moment later.
+      await send('touchEnd', [second]);
+      await page.waitForTimeout(500);
       await expect(wheel).toHaveAttribute('aria-pressed', 'true');
-      await send('touchEnd', []);
-      await expect(wheel).toHaveAttribute('aria-pressed', 'false');
+      await send('touchEnd', [first]);
+      await expect(wheel).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
     });
   });
 

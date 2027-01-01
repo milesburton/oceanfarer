@@ -7,10 +7,9 @@ merchant ship at Portsmouth, and try to reach Singapore round the Cape.
 
 ![Fitting out at the quay in Portsmouth](docs/public/preview.png)
 
-**Status:** stage 5 of 7. You can play a whole voyage by hand, or watch an automatic captain. Steer through storms, rocks
-and pirates, or leave them to the mate. The history notes and the balance are unfinished, and prices and the odds of
-danger are invented; the docs say which facts have sources. See the
-[roadmap](docs/src/content/docs/reference/roadmap.md).
+You can play a whole voyage by hand, or watch an automatic captain. Trade at nine ports, steer through storms, rocks and
+pirates, and read the history of the places you pass, with a source for each claim. Prices and the odds of danger are
+invented; the docs say which facts have sources. It works on a computer or a phone.
 
 There is no account, server or tracking. Voyages are saved in your browser.
 

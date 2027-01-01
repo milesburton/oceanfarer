@@ -51,7 +51,7 @@ England took four or five months". It also names some ships:
 | *General Kyd*, 1841 | England, 18 March | Singapore, 12 September | 178 |
 | *Edward Boustead*, 1842 | Liverpool, 14 August | Singapore, 14 December | 122 |
 
-The game averages about 157 days with stops, or five months.
+The game averages about 158 days with stops, or five months.
 
 **One liberty taken.** The same book says that in 1822 not one ship reached Singapore straight from England. Goods came by
 roundabout routes. Your voyage, with its many stops, is nearer to that than a direct one. No list of arrivals in 1825 has been

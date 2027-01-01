@@ -37,8 +37,8 @@ rocks, which catch only a ship loaded past the safe line.
 They are faster than a laden ship and slower than a light one. After four seconds alongside they come aboard.
 
 - **Run.** Works if she is light. Throwing cargo overboard helps. They give up at dusk.
-- **Fight.** Guns point out of the sides and take about five seconds to load, longer with a small crew. Enough hits and
-  the pirates leave.
+- **Fight.** Guns point out of the sides and take about five seconds to load, longer with a small crew. Shots do
+  most damage close to. Enough hits and the pirates leave.
 - **Bargain.** Costs a quarter of the money and cargo. Being boarded costs half of both, one life, and many hurt.
 
 **What is sourced.** [Piracy in the Strait of Malacca](https://en.wikipedia.org/wiki/Piracy_in_the_Strait_of_Malacca) was
@@ -56,15 +56,13 @@ meet them.
 The mate gives the same orders as a player and sees the same things, but sometimes looks away or notices a wave late. A
 careful player does better. With no fit mate aboard, whoever takes the wheel is slower and makes twice as many mistakes.
 
-`node tools/hazards.ts 300` runs each hazard 300 times with the mate steering. On 2026-12-31:
+`node tools/hazards.ts 300` runs each hazard 300 times with the mate steering. On 2027-01-01:
 
 | Ship | Storm: hull lost | Rocks: hull lost | Rocks: wrecked | Pirates come aboard |
 | --- | --- | --- | --- | --- |
-| Well laden | 12% | 5% | 1% | 22% |
+| Well laden | 12% | 5% | 1% | 13% |
 | Light | 11% | 6% | 1% | 0% |
-| Overloaded | 73% | 22% | 4%, and 23% towed off | 39% |
+| Overloaded | 73% | 22% | 4%, and 23% towed off | 54% |
 | No mate | 24% | 19% | 5% | 17% |
-| Half a crew | 13% | 5% | 1% | 78% |
+| Half a crew | 13% | 5% | 1% | 92% |
 | Nobody steering | 52% | 77% | 41%, and 12% towed off | 100% |
-
-One oddity: a ship with no mate fights pirates slightly better. The cause has not been looked into.

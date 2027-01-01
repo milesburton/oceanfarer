@@ -475,9 +475,6 @@ figcaption .way {
   .wheelhouse {
     grid-template-columns: 1fr 6.6rem 1fr;
   }
-  .news {
-    min-height: 0;
-  }
   [data-danger] .advice,
   [data-danger] #log {
     display: none;
