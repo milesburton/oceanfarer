@@ -51,9 +51,9 @@ export const wearToday = (voyage: Voyage, weather: Weather): Wear => {
   if (weather.kind !== 'storm') return { hull, sails };
   const luck = (n: number) => hash(voyage.seed, voyage.day, n, SALT.damage);
   // Low in the water, she cannot shake off a big sea.
-  const swamped = luck(3) < over * 0.6 ? 30 + 80 * luck(4) : 0;
+  const swamped = luck(3) < over * 0.9 ? 30 + 80 * luck(4) : 0;
   return {
-    hull: hull + (1.5 + 11 * luck(1) ** 2) * (0.7 + 0.3 * strain) * (1 + 5 * over) + swamped,
+    hull: hull + (1.5 + 20 * luck(1) ** 2) * (0.7 + 0.3 * strain) * (1 + 5 * over) + swamped,
     sails: sails + (3 + 16 * luck(2) ** 2) * (0.3 + 0.7 * strain),
   };
 };

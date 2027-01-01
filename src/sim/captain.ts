@@ -31,7 +31,7 @@ export interface Habits {
 }
 
 export const CAREFUL: Habits = {
-  margin: 1.45,
+  margin: 1.3,
   lemons: true,
   specialists: ['mate', 'carpenter', 'sailmaker', 'surgeon', 'cook'],
   spareHands: 4,

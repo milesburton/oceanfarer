@@ -25,4 +25,5 @@ export const SALT = {
   victim: 69,
   slip: 70,
   patrol: 71,
+  spell: 72,
 } as const;

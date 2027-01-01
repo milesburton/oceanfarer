@@ -37,7 +37,9 @@ export const regionOf = ([lat, lon]: Place, month: number): Region => {
 /** Today's weather. It can be seen in the morning, so a captain may act on it. */
 export const weatherAt = (seed: number, day: number, place: Place): Weather => {
   const { wind: strength, favour, storms } = regionOf(place, monthOf(day));
-  const wind = clamp(noise(seed + SALT.wind, day / 3, 0.5) * strength, 0, 1);
+  // Good and bad spells last some weeks, so no passage can be counted on to take its usual time.
+  const spell = 0.55 + 0.9 * noise(seed + SALT.spell, day / 18, 0.5);
+  const wind = clamp(noise(seed + SALT.wind, day / 3, 0.5) * strength * spell, 0, 1);
   const storm = wind > 0.55 && hash(seed, day, SALT.storm) < 0.13 * storms;
   return {
     wind: storm ? Math.max(0.85, wind) : wind,

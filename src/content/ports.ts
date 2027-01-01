@@ -63,7 +63,7 @@ export const PORTS: Readonly<Record<PortId, Port>> = {
   'cape-town': {
     name: 'Cape Town',
     at: [-33.9, 18.4],
-    prices: { 'fresh-food': 0.8, cloth: 1.6, ironware: 1.6, wine: 0.8, salt: 1.1, sugar: 1.2 },
+    prices: { 'fresh-food': 0.8, cloth: 1.7, ironware: 1.7, wine: 0.8, salt: 1.1, sugar: 1.2 },
     offers: [],
     size: 1,
     yard: 1,
@@ -71,7 +71,7 @@ export const PORTS: Readonly<Record<PortId, Port>> = {
   'port-louis': {
     name: 'Port Louis, Mauritius',
     at: [-20.15, 57.5],
-    prices: { cloth: 1.75, ironware: 1.8, wine: 1.25, salt: 1.3, sugar: 0.9 },
+    prices: { cloth: 1.85, ironware: 1.9, wine: 1.25, salt: 1.3, sugar: 0.9 },
     offers: ['sugar'],
     size: 0.8,
     yard: 1,
@@ -79,7 +79,7 @@ export const PORTS: Readonly<Record<PortId, Port>> = {
   galle: {
     name: 'Galle, Ceylon',
     at: [6.03, 80.2],
-    prices: { 'fresh-food': 0.8, cloth: 1.8, ironware: 1.75, wine: 1.35, sugar: 0.9, cinnamon: 0.9 },
+    prices: { 'fresh-food': 0.8, cloth: 1.9, ironware: 1.85, wine: 1.35, sugar: 0.9, cinnamon: 0.9 },
     offers: ['cinnamon'],
     size: 0.6,
     yard: 1.1,
@@ -89,8 +89,8 @@ export const PORTS: Readonly<Record<PortId, Port>> = {
     at: [5.4, 100.35],
     prices: {
       timber: 0.8,
-      cloth: 1.9,
-      ironware: 1.85,
+      cloth: 2,
+      ironware: 1.95,
       wine: 1.4,
       salt: 1.3,
       sugar: 0.85,
@@ -104,7 +104,7 @@ export const PORTS: Readonly<Record<PortId, Port>> = {
   singapore: {
     name: 'Singapore',
     at: [1.28, 103.85],
-    prices: { cloth: 2.1, ironware: 2.1, wine: 1.5, salt: 1.4, sugar: 0.8, cinnamon: 0.9, pepper: 1.15 },
+    prices: { cloth: 2.2, ironware: 2.2, wine: 1.5, salt: 1.4, sugar: 0.8, cinnamon: 0.9, pepper: 1.15 },
     offers: [],
     size: 1.8,
     yard: 1,

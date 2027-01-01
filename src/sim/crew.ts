@@ -39,7 +39,7 @@ export interface Fate {
   readonly died?: Cause;
 }
 
-const hungerHarm = (fed: number): number => (fed >= 0.95 ? 0 : fed >= 0.7 ? 0.2 : 0.2 + (0.7 - fed) * 7);
+const hungerHarm = (fed: number): number => (fed >= 0.95 ? 0 : fed >= 0.7 ? 0.7 : 0.7 + (0.7 - fed) * 7);
 const feverHarm = ({ surgeon, medicine }: Conditions): number =>
   5 - (surgeon ? 1.5 : 0) - (medicine ? 1.5 : 0) - (surgeon && medicine ? 0.5 : 0);
 

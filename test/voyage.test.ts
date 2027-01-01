@@ -11,6 +11,7 @@ import { deserialise, serialise } from '../src/sim/save.ts';
 import { loadOf, milesToday, wearToday } from '../src/sim/ship.ts';
 import type { Command, Voyage } from '../src/sim/types.ts';
 import { advanceDay, commandShip, createVoyage, playDay, weatherToday, worthOf } from '../src/sim/voyage.ts';
+import { CAPTAINS } from '../tools/captains.ts';
 
 const must = (voyage: Voyage, ...commands: readonly Command[]): Voyage =>
   commands.reduce((v, command) => {
@@ -205,8 +206,11 @@ describe('a day at sea', () => {
     const lemons: Voyage = { ...long, stores: [...long.stores, { good: 'lemons', amount: 40, day: 30 }] };
     const sick = (voyage: Voyage) => voyage.crew.filter((s) => s.reserves === 0).length;
     expect(sick(days(long, 30))).toBe(0);
-    expect(sick(days(long, 65))).toBeGreaterThan(8);
-    expect(sick(days(lemons, 65))).toBe(0);
+    // Kept mended, so the sea does not end the voyage first.
+    const sound = (voyage: Voyage, count: number): Voyage =>
+      Array.from({ length: count }).reduce<Voyage>((v) => advanceDay({ ...v, ship: long.ship }), voyage);
+    expect(sick(sound(long, 65))).toBeGreaterThan(8);
+    expect(sick(sound(lemons, 65))).toBe(0);
   });
 
   it('can be seen coming: the weather in the morning is the weather of the day', () => {
@@ -231,23 +235,23 @@ describe('the automatic captain', () => {
     expect(worthOf(arrived[0] as Voyage)).toBeGreaterThan(0);
   });
 
-  it('rarely arrives when careless', () => {
-    const careless: Habits = {
-      ...CAREFUL,
-      margin: 0.95,
-      lemons: false,
-      specialists: [],
-      timber: 0,
-      canvas: 0,
-      medicine: 0,
-      mendBelow: 0,
-      mindsWeather: false,
+  it('rewards care, and makes every short cut cost something', () => {
+    const MANY = 200;
+    const fare = (habits: Habits) => {
+      const ends = Array.from({ length: MANY }, (_, i) => finish(i + 1, habits));
+      const home = ends.filter((v) => v.ended?.how === 'arrived');
+      return { home: home.length / MANY, worth: home.reduce((sum, v) => sum + worthOf(v), 0) / MANY };
     };
-    const arrived = Array.from({ length: 100 }, (_, i) => finish(i + 1, careless)).filter(
-      (v) => v.ended?.how === 'arrived',
-    );
-    expect(arrived.length).toBeLessThan(20);
-  });
+    const { careful, careless, sensible, ...shortCuts } = CAPTAINS;
+    const best = fare(careful);
+    expect(best.home).toBeGreaterThan(0.9);
+    const usual = fare(sensible);
+    expect(usual.home).toBeGreaterThan(0.68);
+    expect(usual.home).toBeLessThan(0.85);
+    expect(fare(careless).home).toBeLessThan(0.1);
+    for (const [name, habits] of Object.entries(shortCuts))
+      expect(fare(habits).worth, name).toBeLessThan(best.worth);
+  }, 60_000);
 
   it('gives its reasons', () => {
     const { log } = commandShip(createVoyage(3));

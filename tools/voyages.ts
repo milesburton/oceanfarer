@@ -1,30 +1,10 @@
 /** Sails many voyages without a screen and reports how they went. Usage: node tools/voyages.ts [how many] */
-import { CAREFUL, type Habits, orderFor } from '../src/sim/captain.ts';
+import { type Habits, orderFor } from '../src/sim/captain.ts';
 import type { Voyage } from '../src/sim/types.ts';
 import { advanceDay, commandShip, createVoyage, PURSE, worthOf } from '../src/sim/voyage.ts';
+import { CAPTAINS } from './captains.ts';
 
 const many = Number(process.argv[2] ?? 500);
-const CAPTAINS: Readonly<Record<string, Habits>> = {
-  careful: CAREFUL,
-  'no lemons': { ...CAREFUL, lemons: false },
-  'no spares or repairs': { ...CAREFUL, timber: 0, canvas: 0, mendBelow: 0 },
-  'little food and water': { ...CAREFUL, margin: 0.7 },
-  overloaded: { ...CAREFUL, fullLoad: 1.35, reserve: 500 },
-  careless: {
-    margin: 0.95,
-    lemons: false,
-    specialists: [],
-    spareHands: 0,
-    timber: 0,
-    canvas: 0,
-    medicine: 0,
-    mendBelow: 0,
-    fullLoad: 1.35,
-    reserve: 500,
-    mindsWeather: false,
-  },
-};
-
 const sail = (seed: number, habits: Habits): Voyage => {
   const order = orderFor(habits);
   let voyage = createVoyage(seed);
