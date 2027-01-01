@@ -8,11 +8,13 @@ import {
   type Object3D,
   Vector3,
 } from 'three';
+import type { PortId } from '../content/ports.ts';
 import { SHIPS, type ShipKind } from '../content/ships.ts';
 import type { Helm, Wind } from '../sim/helm.ts';
 import { clamp } from '../sim/random.ts';
 import type { Hazard } from '../sim/scene.ts';
 import { createDanger, ridgeOf } from './danger.ts';
+import { createHarbours } from './harbour.ts';
 import { loadModel } from './models.ts';
 import { type PixelView, SPAN } from './pixel.ts';
 import { createSea } from './sea.ts';
@@ -30,53 +32,9 @@ export interface Conditions {
 /** A hazard needs more room to see what is coming. */
 const WIDE = 58;
 
-/** What stands around the ship: model, x, z, height, turn and size. */
-type Placed = readonly [string, number, number, number, number, number];
-export type Setting = 'sea' | 'home' | 'abroad';
-
-const QUAY: readonly Placed[] = [-9.6, -7.2, -4.8, -2.4, 0, 2.4, 4.8, 7.2].map((x) => [
-  'structure-platform-dock',
-  x,
-  -4.4,
-  -0.35,
-  0,
-  1,
-]);
-const SETTINGS: Readonly<Record<Setting, readonly Placed[]>> = {
-  sea: [],
-  home: [
-    ...QUAY,
-    ['patch-grass-foliage', -4, -12, -0.4, 0, 3.4],
-    ['patch-grass-foliage', 9, -13, -0.5, 0.3, 3],
-    ['castle-wall', -8, -9.5, 0.5, Math.PI / 2, 1],
-    ['castle-wall', -5.2, -9.5, 0.5, Math.PI / 2, 1],
-    ['castle-gate', -1.6, -9.5, 0.5, Math.PI / 2, 1],
-    ['castle-wall', 2, -9.5, 0.5, Math.PI / 2, 1],
-    ['castle-wall', 4.8, -9.5, 0.5, Math.PI / 2, 1],
-    ['tower-complete-large', 8, -9.5, 0.3, 0, 1],
-    ['tower-complete-small', -11, -9.5, 0.3, 0, 1],
-    ['crate', -3.5, -4.6, 0.95, 0.3, 1],
-    ['crate', -2.4, -5, 0.95, 0.9, 1],
-    ['barrel', 1, -4.8, 0.95, 0, 1],
-    ['barrel', 1.9, -4.5, 0.95, 0, 1],
-    ['boat-row-small', -8, 4, -0.05, 0.8, 1],
-  ],
-  abroad: [
-    ...QUAY,
-    ['patch-sand-foliage', -3, -12, -0.1, 0, 2.6],
-    ['patch-sand', 9, -12, -0.15, 0.4, 2.2],
-    ['structure', -4, -9.5, 0.3, 0, 1.3],
-    ['structure', 0, -10, 0.3, 0, 1.3],
-    ['tower-complete-small', 5.5, -10, 0.2, 0, 1],
-    ['palm-detailed-bend', -8, -10, 0.2, 1, 1.2],
-    ['palm-detailed-straight', 3, -13, 0.2, 2, 1.3],
-    ['palm-detailed-bend', 10, -10, 0.1, 3, 1.2],
-    ['crate', -3.5, -4.6, 0.95, 0.3, 1],
-    ['barrel', 1, -4.8, 0.95, 0, 1],
-    ['rocks-b', 13, -4, -1, 0.4, 1],
-    ['boat-row-small', -8, 4, -0.05, 0.8, 1],
-  ],
-};
+/** A port is seen from further off, looking past the ship to the town. */
+const PORT_SPAN = 46;
+const TOWN = new Vector3(-4, 4, -10);
 
 const HALF_LENGTH = 4.2;
 const HALF_WIDTH = 1.9;
@@ -95,7 +53,8 @@ const brighten = (sail: Object3D): void => {
 
 export interface VoyageView {
   readonly draw: (helm: Helm, conditions: Conditions, time: number) => void;
-  readonly show: (kind: ShipKind, setting: Setting) => void;
+  /** Shows her in a port, or at sea. */
+  readonly show: (kind: ShipKind, port: PortId | undefined) => void;
 }
 
 interface Rig {
@@ -113,47 +72,34 @@ const loadRig = async (kind: ShipKind): Promise<readonly [ShipKind, Rig]> => {
   return [kind, { hull, sails, flags: parts.filter((part) => part.name.startsWith('flag')) }];
 };
 
-const loadSetting = async (setting: Setting): Promise<readonly [Setting, Group]> => {
-  const group = new Group();
-  const models = await Promise.all(
-    SETTINGS[setting].map(async ([name, x, z, y, turn, size]) => {
-      const model = await loadModel(name);
-      model.position.set(x, y, z);
-      model.rotation.y = turn;
-      model.scale.setScalar(size);
-      return model;
-    }),
-  );
-  for (const model of models) group.add(model);
-  return [setting, group];
-};
-
 export const createVoyageView = async (view: PixelView): Promise<VoyageView> => {
-  const [danger, rigs, settings] = await Promise.all([
+  const [danger, harbours, rigs] = await Promise.all([
     createDanger(),
+    createHarbours(),
     Promise.all((Object.keys(SHIPS) as ShipKind[]).map(loadRig)).then((all) => new Map(all)),
-    Promise.all((Object.keys(SETTINGS) as Setting[]).map(loadSetting)).then((all) => new Map(all)),
   ]);
   const body = new Group();
   body.rotation.order = 'YXZ';
   let rig = rigs.get('ship') as Rig;
   for (const each of rigs.values()) body.add(each.hull);
-  const show = (kind: ShipKind, setting: Setting): void => {
+  let inPort = false;
+  const show = (kind: ShipKind, port: PortId | undefined): void => {
     rig = rigs.get(kind) as Rig;
     for (const [id, each] of rigs) each.hull.visible = id === kind;
-    for (const [id, group] of settings) group.visible = id === setting;
+    harbours.show(port);
+    inPort = Boolean(port);
   };
-  show('ship', 'sea');
+  show('ship', undefined);
 
   const sea = createSea();
   const sun = new DirectionalLight('#fff0d0', 2.6);
   const sunFrom = new Vector3(-14, 30, 20);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.normalBias = 0.06;
-  Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 });
+  Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 110 });
   const sky = new HemisphereLight('#cfe6f2', '#5a4a44', 1.5);
-  view.scene.add(danger.group, body, sea.mesh, sun, sun.target, sky, ...settings.values());
+  view.scene.add(danger.group, body, sea.mesh, sun, sun.target, sky, harbours.group);
   const [bright, dull] = [new Color('#fff0d0'), new Color('#9fb2c4')];
 
   let last: Pick<Helm, 'x' | 'z'> = { x: 0, z: 0 };
@@ -185,12 +131,14 @@ export const createVoyageView = async (view: PixelView): Promise<VoyageView> => 
 
     sea.update(time, rough, helm.x, helm.z, ridge);
     danger.draw(hazard, time, rough);
-    view.span(hazard ? WIDE : SPAN);
+    harbours.draw(time, rough);
+    view.span(hazard ? WIDE : inPort ? PORT_SPAN : SPAN);
     sea.trace(helm.x - fx * 3.4, helm.z - fz * 3.4, Math.min(1, helm.speed / 4));
     sun.intensity = 2.6 - 1.5 * rough;
     sun.color.lerpColors(bright, dull, rough);
     sky.intensity = 1.5 - 0.6 * rough;
     sun.target.position.set(helm.x, 0, helm.z);
+    if (inPort) sun.target.position.add(TOWN);
     sun.position.copy(sun.target.position).add(sunFrom);
     // Among rocks the way ahead matters most, and with pirates the space between the ships.
     const [ax, az] =
@@ -199,7 +147,9 @@ export const createVoyageView = async (view: PixelView): Promise<VoyageView> => 
         : hazard?.kind === 'pirates'
           ? [clamp((hazard.foe.x - helm.x) * 0.4, -10, 10), clamp((hazard.foe.z - helm.z) * 0.4, -10, 10)]
           : [0, 0];
-    view.render(new Vector3(helm.x + ax, 2.5, helm.z + az), time, Math.max(0, rough - 0.45) * 1.8);
+    const look = new Vector3(helm.x + ax, 2.5, helm.z + az);
+    if (inPort) look.add(TOWN);
+    view.render(look, time, Math.max(0, rough - 0.45) * 1.8);
   };
   return { draw, show };
 };

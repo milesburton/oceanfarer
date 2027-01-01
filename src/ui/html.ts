@@ -37,13 +37,19 @@ export interface Look {
   /** Said by screen readers in place of the label. */
   readonly name?: string;
   readonly className?: string;
+  /** A shorter label for narrow screens. */
+  readonly brief?: string;
 }
 
 export const button = (label: string, does: Command | Ask, look: Look = {}): string => {
-  const { disabled = false, pressed, name, className } = look;
+  const { disabled = false, pressed, name = look.brief && label, className, brief } = look;
   return `<button type="button" data-does="${escaped(JSON.stringify(does))}"${disabled ? ' disabled' : ''}${
     pressed === undefined ? '' : ` aria-pressed="${pressed}"`
-  }${name ? ` aria-label="${escaped(name)}"` : ''}${className ? ` class="${className}"` : ''}>${escaped(label)}</button>`;
+  }${name ? ` aria-label="${escaped(name)}"` : ''}${className ? ` class="${className}"` : ''}>${
+    brief
+      ? `<span class="full">${escaped(label)}</span><span class="brief">${escaped(brief)}</span>`
+      : escaped(label)
+  }</button>`;
 };
 
 export type Mood = 'good' | 'poor' | 'bad';

@@ -1,7 +1,10 @@
-/** Takes pictures of the running game for a person to look at. Usage: node tools/shots.ts <url> <folder> [name] */
+/** Takes pictures of the running game for a person to look at. Usage: node tools/shots.ts <url> <folder> [names] */
 import { chromium, type Page } from '@playwright/test';
+import { PORTS as PLACES, type PortId } from '../src/content/ports.ts';
 
-const [url = 'http://localhost:4630', folder = 'test-results', only] = process.argv.slice(2);
+const PORTS = Object.keys(PLACES) as readonly PortId[];
+
+const [url = 'http://localhost:4630', folder = 'test-results', ...only] = process.argv.slice(2);
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const watch = async (page: Page, untilDay: number) => {
   await press(page, 'Watch an automatic captain');
@@ -93,7 +96,17 @@ const SHOTS: readonly Shot[] = [
     [kind, 1280, 800, `?seed=7&try=${kind}`, (page) => steered(page, 12_000)],
     [`phone-${kind}`, 390, 844, `?seed=7&try=${kind}`, (page) => steered(page, 7_500)],
   ]),
+  ...PORTS.flatMap((port): Shot[] => [
+    [port, 1280, 800, `?seed=7&port=${port}`, async () => {}],
+    [`phone-${port}`, 390, 844, `?seed=7&port=${port}`, async () => {}],
+  ]),
   ['broadside', 1280, 800, '?seed=7&try=pirates', (page) => steered(page, 26_000)],
+  ['side-port', 844, 390, '?seed=7', (page) => press(page, 'I will be captain')],
+  ['side-sea', 844, 390, '?seed=7&pace=40', (page) => watch(page, 60)],
+  ['side-pirates', 844, 390, '?seed=7&try=pirates', (page) => press(page, 'Take the helm')],
+  ['side-storm', 844, 390, '?seed=7&try=storm', async () => {}],
+  ['small-port', 360, 640, '?seed=7', (page) => press(page, 'I will be captain')],
+  ['small-pirates', 360, 640, '?seed=7&try=pirates', (page) => press(page, 'Take the helm')],
   ['phone-port', 390, 844, '?seed=7', (page) => press(page, 'I will be captain')],
   ['phone-sea', 390, 844, '?seed=7&pace=40', (page) => watch(page, 60)],
 ];
@@ -102,8 +115,14 @@ const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'],
 });
 for (const [name, width, height, query, act] of SHOTS) {
-  if (only && only !== name) continue;
-  const page = await browser.newPage({ viewport: { width, height } });
+  if (only.length > 0 && !only.includes(name)) continue;
+  const phone = Math.min(width, height) < 500;
+  const page = await browser.newPage({
+    viewport: { width, height },
+    hasTouch: phone,
+    isMobile: phone,
+    deviceScaleFactor: phone ? 3 : 1,
+  });
   page.on('console', (m) => m.type() === 'error' && console.error(name, m.text()));
   page.on('pageerror', (e) => console.error(name, e.message));
   try {

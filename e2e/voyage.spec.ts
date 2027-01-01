@@ -101,15 +101,67 @@ test('a voyage is still there after reloading', async ({ page }) => {
   await expect(page.locator('#card')).toBeHidden();
 });
 
-test('the screens fit a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, '?seed=7');
-  await press(page, 'I will be captain');
-  for (const tab of ['Ashore', 'Ship', 'Crew', 'Stores', 'Cargo', 'Sail']) {
-    await press(page, tab);
-    const wide = await page.locator('#panel').evaluate((e) => e.scrollWidth > e.clientWidth);
-    expect(wide, tab).toBe(false);
-  }
+for (const [way, viewport] of Object.entries({
+  upright: { width: 360, height: 640 },
+  'on its side': { width: 740, height: 360 },
+}))
+  test.describe(`a phone held ${way}`, () => {
+    test.use({ viewport, hasTouch: true, isMobile: true });
+
+    test('fits every screen, with buttons big enough for a finger', async ({ page }) => {
+      await open(page, '?seed=7');
+      await page.getByRole('button', { name: 'I will be captain' }).tap();
+      for (const tab of ['Ashore', 'Ship', 'Crew', 'Stores', 'Cargo', 'Sail']) {
+        await page.getByRole('button', { name: tab, exact: true }).tap();
+        const { wide, small } = await page.evaluate(() => ({
+          wide: [document.documentElement, ...document.querySelectorAll('#bar, #panel')].some(
+            (e) => e.scrollWidth > e.clientWidth,
+          ),
+          small: [...document.querySelectorAll('button')]
+            .filter((b) => b.getBoundingClientRect().height < 44)
+            .map((b) => b.textContent),
+        }));
+        expect(wide, tab).toBe(false);
+        expect(small, tab).toEqual([]);
+      }
+    });
+
+    test('can steer with one finger and fire with another', async ({ page }) => {
+      await open(page, '?seed=7&try=pirates');
+      await page.getByRole('button', { name: 'Take the helm', exact: true }).tap();
+      const wheel = page.locator('[data-hold="port"]');
+      const middle = async (name: string) => {
+        const box = await page.getByRole('button', { name }).boundingBox();
+        if (!box) throw new Error(`${name} is not on the screen`);
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      };
+      const first = { ...(await middle('◀ Left')), id: 1 };
+      const second = { ...(await middle('Fire right guns')), id: 2 };
+      const touch = await page.context().newCDPSession(page);
+      const send = (type: 'touchStart' | 'touchEnd', touchPoints: readonly (typeof first)[]) =>
+        touch.send('Input.dispatchTouchEvent', { type, touchPoints: [...touchPoints] });
+      await send('touchStart', [first]);
+      await expect(wheel).toHaveAttribute('aria-pressed', 'true');
+      await send('touchStart', [first, second]);
+      await expect(page.getByRole('button', { name: /^Loading/ })).toBeVisible();
+      await send('touchEnd', [first]);
+      await expect(wheel).toHaveAttribute('aria-pressed', 'true');
+      await send('touchEnd', []);
+      await expect(wheel).toHaveAttribute('aria-pressed', 'false');
+    });
+  });
+
+test('each port has its own scene, and the chart helps with where to go next', async ({ page }) => {
+  const problems = await open(page, '?seed=7&port=cape-town');
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-scene', 'ship');
+  await press(page, 'Sail');
+  await expect(body).toHaveAttribute('data-scene', 'chart');
+  await press(page, 'Crew');
+  await expect(body).toHaveAttribute('data-scene', 'ship');
+  await press(page, 'See the chart');
+  await expect(body).toHaveAttribute('data-scene', 'chart');
+  expect(problems).toEqual([]);
 });
 
 test('steering through a storm by hand', async ({ page }) => {

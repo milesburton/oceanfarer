@@ -116,6 +116,8 @@ export const createChart = (canvas: HTMLCanvasElement, labels: HTMLElement): Cha
         label.style.left = `${x * unit}px`;
         label.style.top = `${y * unit}px`;
         label.hidden = x < room.left || y > room.height - room.bottom || y < room.top;
+        // Near the right-hand edge a name goes below and to the left instead.
+        label.dataset.flipped = String(x * unit + label.offsetWidth + 10 > window.innerWidth);
       }
     }
     pen.drawImage(paper, 0, 0);
